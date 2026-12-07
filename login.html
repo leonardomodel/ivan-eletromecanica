@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Área da equipe | Eletromecânica Automotiva Ivan</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <link rel="icon" href="assets/img/logo-ivan.png" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Mulish:wght@700;800&family=Radio+Canada+Big:wght@400;500;600&family=Source+Code+Pro:wght@500&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="assets/css/style.css" />
+  <link rel="stylesheet" href="assets/css/login.css" />
+</head>
+<body class="login-page">
+
+  <div class="login">
+    <!-- ===================== PAINEL INSTITUCIONAL ===================== -->
+    <aside class="login__panel">
+      <a href="index.html" class="brand__logo login__logo" aria-label="Voltar ao site da Eletromecânica Automotiva Ivan">
+        <img src="assets/img/logo-ivan-horizontal.png" alt="Logo Ivan Eletromecânica" />
+      </a>
+
+      <div class="login__intro">
+        <span class="eyebrow eyebrow--light">Sistema integrado da oficina</span>
+        <h1 class="login__title">Gestão completa de atendimentos e estoque</h1>
+        <p class="login__lead">
+          Acesse para abrir Ordens de Serviço, aprovar orçamentos, cadastrar clientes e
+          veículos e controlar peças da oficina.
+        </p>
+      </div>
+
+      <p class="login__panel-footer">Eletromecânica Automotiva Ivan · Marechal Cândido Rondon - PR</p>
+    </aside>
+
+    <!-- ===================== FORMULÁRIO ===================== -->
+    <main class="login__main">
+      <!-- TODO: ligar ao backend de autenticação do sistema da oficina -->
+      <form class="card login-card" id="loginForm" novalidate>
+        <div class="login-card__head">
+          <span class="eyebrow">Área da equipe</span>
+          <h2 class="login-card__title">Entrar no sistema</h2>
+          <p class="login-card__text">Informe suas credenciais de colaborador para continuar.</p>
+        </div>
+
+        <div class="field">
+          <label for="lUser">Usuário ou e-mail</label>
+          <input type="text" id="lUser" name="usuario" class="input" placeholder="ivan@oficina.com.br"
+                 autocomplete="username" autocapitalize="none" spellcheck="false" required />
+        </div>
+
+        <div class="field">
+          <label for="lPass">Senha</label>
+          <div class="input-password">
+            <input type="password" id="lPass" name="senha" class="input" placeholder="Digite sua senha"
+                   autocomplete="current-password" required />
+            <button type="button" class="input-password__toggle" id="togglePass" aria-label="Mostrar senha" aria-pressed="false">
+              <svg class="icon icon-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+              <svg class="icon icon-eye-off" viewBox="0 0 24 24"><path d="M10.7 5.1A10.4 10.4 0 0 1 12 5c6.5 0 10 7 10 7a17.6 17.6 0 0 1-2.2 3.2M6.6 6.6C3.9 8.4 2 12 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><path d="m2 2 20 20"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="login-card__row">
+          <label class="checkbox">
+            <input type="checkbox" name="manter" checked />
+            <span class="checkbox__box" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+            </span>
+            Manter conectado
+          </label>
+          <a href="https://wa.me/5545998465881?text=Ol%C3%A1!%20Esqueci%20minha%20senha%20do%20sistema%20da%20oficina."
+             target="_blank" rel="noopener" class="link-navy">Esqueci minha senha</a>
+        </div>
+
+        <p class="login-card__feedback" id="loginFeedback" role="alert"></p>
+
+        <button type="submit" class="btn btn--red login-card__submit">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="m10 17 5-5-5-5"/><path d="M15 12H3"/></svg>
+          Acessar painel da oficina
+        </button>
+
+        <div class="login-card__footer">
+          <a href="index.html" class="link-navy link-navy--lg">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M19 12H5M11 18l-6-6 6-6"/></svg>
+            Voltar ao site inicial
+          </a>
+        </div>
+      </form>
+    </main>
+  </div>
+
+  <script src="assets/js/login.js"></script>
+</body>
+</html>

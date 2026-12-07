@@ -1,0 +1,155 @@
+/* =========================================================
+   Área da equipe — Login
+   Usa os tokens de style.css (docs/design-system.md)
+   ========================================================= */
+
+.login-page { background: var(--surface); }
+
+.login {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+/* ---------- Painel institucional ---------- */
+.login__panel {
+  display: flex; flex-direction: column;
+  padding: var(--gutter-xl);
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+}
+.login__logo { width: 168px; height: 64px; }
+
+.login__intro { margin-top: 56px; max-width: 480px; }
+.login__title {                           /* headline-lg */
+  margin-top: var(--gutter-md);
+  font-family: var(--font-head); font-weight: 700;
+  font-size: 40px; line-height: 46px; letter-spacing: -0.5px;
+}
+.login__lead {                            /* body-lg */
+  margin-top: var(--gutter-md);
+  font-size: 18px; line-height: 27px;
+  color: var(--inverse-primary);
+}
+
+.login__panel-footer {                    /* label-sm */
+  margin-top: auto;
+  padding-top: var(--gutter-lg);
+  border-top: 1px solid var(--primary);
+  font-size: 13px; font-weight: 600; line-height: 18px; letter-spacing: 0.25px;
+  color: var(--inverse-primary);
+}
+
+/* ---------- Formulário ---------- */
+.login__main {
+  display: grid; place-items: center;
+  padding: var(--gutter-xl) var(--page-margin);
+}
+
+.login-card {
+  display: flex; flex-direction: column; gap: var(--gutter-lg);
+  width: 100%; max-width: 448px;
+  padding: var(--gutter-xl);
+}
+.login-card__head { margin-bottom: var(--gutter-sm); }
+.login-card__title {                      /* headline-md */
+  margin-top: var(--gutter-sm);
+  font-family: var(--font-head); font-weight: 700;
+  font-size: 26px; line-height: 32px; letter-spacing: -0.25px;
+  color: var(--on-surface);
+}
+.login-card__text {                       /* body-md */
+  margin-top: var(--gutter-xs);
+  font-size: 15px; line-height: 23px; color: var(--on-surface-variant);
+}
+
+/* Senha com botão de mostrar/ocultar */
+.input-password { position: relative; }
+.input-password .input { padding-right: 52px; }
+.input-password__toggle {
+  position: absolute; top: 50%; right: 4px; transform: translateY(-50%);
+  display: grid; place-items: center;
+  width: 44px; height: 44px;
+  background: none; border: 0; border-radius: var(--rounded);
+  color: var(--on-surface-variant); cursor: pointer;
+  transition: color var(--state-change), background-color var(--state-change);
+}
+.input-password__toggle:hover { color: var(--on-surface); background: var(--surface-container-low); }
+.input-password__toggle .icon { width: 20px; height: 20px; }
+.input-password__toggle .icon-eye-off { display: none; }
+.input-password__toggle[aria-pressed="true"] .icon-eye { display: none; }
+.input-password__toggle[aria-pressed="true"] .icon-eye-off { display: block; }
+
+/* Linha: manter conectado + esqueci a senha */
+.login-card__row {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--gutter-md);
+  flex-wrap: wrap;
+}
+
+.checkbox {
+  display: inline-flex; align-items: center; gap: var(--gutter-sm);
+  font-size: 15px; line-height: 23px; color: var(--on-surface-variant);
+  cursor: pointer; user-select: none;
+}
+.checkbox input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.checkbox__box {
+  display: grid; place-items: center; flex-shrink: 0;
+  width: 22px; height: 22px;
+  border: 2px solid var(--outline); border-radius: var(--rounded-full);
+  background: var(--surface-container-lowest);
+  transition: background-color var(--state-change), border-color var(--state-change);
+}
+.checkbox__box svg {
+  width: 14px; height: 14px;
+  fill: none; stroke: var(--on-primary); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round;
+  opacity: 0; transition: opacity var(--state-change);
+}
+.checkbox input:checked + .checkbox__box { background: var(--primary); border-color: var(--primary); }
+.checkbox input:checked + .checkbox__box svg { opacity: 1; }
+.checkbox input:focus-visible + .checkbox__box { outline: 2px solid var(--brand-navy); outline-offset: 2px; }
+
+.link-navy {                              /* label-lg */
+  display: inline-flex; align-items: center; gap: var(--gutter-sm);
+  font-size: 15px; font-weight: 600; line-height: 22px; letter-spacing: 0.1px;
+  color: var(--primary);
+  transition: color var(--state-change);
+}
+.link-navy:hover { color: var(--brand-navy); text-decoration: underline; }
+.link-navy--lg { font-size: 17px; line-height: 24px; }  /* title-md */
+.link-navy .icon { width: 18px; height: 18px; }
+
+.login-card__feedback:empty { display: none; }
+.login-card__feedback {
+  margin: calc(var(--gutter-sm) * -1) 0;
+  font-size: 13px; font-weight: 600; line-height: 18px; letter-spacing: 0.25px;
+  color: var(--error);
+}
+
+.login-card__submit { width: 100%; height: 52px; }
+
+.login-card__footer { padding-top: var(--gutter-lg); border-top: 1px solid var(--outline-variant); }
+
+/* =========================================================
+   Responsivo
+   ========================================================= */
+@media (max-width: 1024px) {
+  .login { grid-template-columns: 1fr; min-height: 0; }
+
+  .login__panel { padding: var(--gutter-lg) var(--page-margin) var(--gutter-xl); }
+  .login__intro { margin-top: var(--gutter-xl); max-width: 640px; }
+  .login__panel-footer { display: none; }   /* painel fica compacto no topo; rodapé institucional é dispensável */
+
+  .login__main { place-items: start center; padding: var(--gutter-xl) var(--page-margin) 48px; }
+}
+
+@media (max-width: 768px) {
+  .login__logo { width: 136px; height: 52px; }
+  /* headline-lg-mobile */
+  .login__title { font-size: 28px; line-height: 34px; letter-spacing: -0.25px; }
+  .login__lead { font-size: 15px; line-height: 23px; }
+
+  .login__main { padding-top: var(--gutter-lg); }
+  .login-card { padding: var(--gutter-lg) var(--gutter-md); }
+  .login-card .input { font-size: 16px; }   /* evita zoom automático no iOS */
+}
