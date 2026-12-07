@@ -1,0 +1,53 @@
+# Dependências
+node_modules/
+vendor/
+
+# Builds
+dist/
+build/
+.next/
+.nuxt/
+.output/
+.vercel/
+.netlify/
+.cache/
+.parcel-cache/
+coverage/
+
+# Variáveis de ambiente
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Sistema operacional
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editores
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+*.swp
+*.swo
+
+# Claude Code (configurações locais)
+.claude/settings.local.json
+
+# Temporários
+*.tmp
+*.bak
+
+# Arquivos locais (não versionar)
+cartao.jpeg
+ivan-eletromecanica-logo.jpeg
+ivan-eletromecanica-logo-2.jpeg
+docs/
