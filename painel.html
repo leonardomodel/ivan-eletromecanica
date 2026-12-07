@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ordens de Serviço | Oficina Ivan — Gestão interna</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <link rel="icon" href="assets/img/logo-ivan.png" />
+
+  <!-- Protótipo sem backend: sem sessão salva, volta para o login (não é segurança real) -->
+  <script>
+    if (!sessionStorage.getItem("ivan_sessao") && !localStorage.getItem("ivan_sessao")) {
+      location.replace("login.html");
+    }
+  </script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Mulish:wght@700;800&family=Radio+Canada+Big:wght@400;500;600&family=Source+Code+Pro:wght@500&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="assets/css/style.css" />
+  <link rel="stylesheet" href="assets/css/painel.css" />
+</head>
+<body class="app-page">
+
+  <div class="app">
+    <!-- ===================== MENU LATERAL ===================== -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar__brand">
+        <a href="painel.html" class="brand__logo sidebar__logo" aria-label="Painel da Oficina Ivan">
+          <img src="assets/img/logo-ivan-horizontal.png" alt="Logo Ivan Eletromecânica" />
+        </a>
+        <div class="sidebar__name">
+          <strong>Oficina Ivan</strong>
+          <span>Gestão interna</span>
+        </div>
+      </div>
+
+      <nav class="sidebar__nav" aria-label="Módulos do sistema">
+        <a href="painel.html" class="sidebar__link is-active" aria-current="page">
+          <svg class="icon" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/></svg>
+          Ordens de Serviço
+        </a>
+        <a href="#" class="sidebar__link" data-soon>
+          <svg class="icon" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 11v6M14.5 12.5c-.5-.8-1.4-1-2.5-1s-2 .6-2 1.5 1 1.3 2 1.5 2 .6 2 1.5-1 1.5-2 1.5-2-.2-2.5-1"/></svg>
+          Orçamentos
+        </a>
+        <a href="#" class="sidebar__link" data-soon>
+          <svg class="icon" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.5A6.5 6.5 0 0 1 21.5 20"/></svg>
+          Clientes
+        </a>
+        <a href="#" class="sidebar__link" data-soon>
+          <svg class="icon" viewBox="0 0 24 24"><path d="M5 17h14M5 17v2.5M19 17v2.5M3.5 12l2-5.5A2 2 0 0 1 7.4 5h9.2a2 2 0 0 1 1.9 1.5l2 5.5"/><rect x="3" y="11" width="18" height="6" rx="2"/><path d="M7 14h.01M17 14h.01"/></svg>
+          Veículos
+        </a>
+        <a href="#" class="sidebar__link" data-soon>
+          <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 13h6"/></svg>
+          Controle de Peças
+        </a>
+      </nav>
+
+      <div class="sidebar__user">
+        <span class="sidebar__avatar" aria-hidden="true">
+          <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+        </span>
+        <div class="sidebar__user-info">
+          <strong>Ivan Oliveira</strong>
+          <span>Responsável técnico</span>
+        </div>
+        <button type="button" class="sidebar__logout" id="logout" aria-label="Sair do sistema" title="Sair do sistema">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
+        </button>
+      </div>
+    </aside>
+    <div class="sidebar-backdrop" id="sidebarBackdrop" hidden></div>
+
+    <!-- ===================== CONTEÚDO ===================== -->
+    <div class="app__main">
+      <!-- Barra superior (somente tablet/celular) -->
+      <div class="topbar">
+        <button type="button" class="topbar__menu" id="menuToggle" aria-label="Abrir menu" aria-expanded="false" aria-controls="sidebar">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+        <a href="painel.html" class="brand__logo topbar__logo" aria-label="Painel da Oficina Ivan">
+          <img src="assets/img/logo-ivan-horizontal.png" alt="Logo Ivan Eletromecânica" />
+        </a>
+      </div>
+
+      <header class="page-head">
+        <div>
+          <h1 class="page-head__title">Ordens de Serviço</h1>
+          <p class="page-head__text">Acompanhe os veículos na oficina, etapas do conserto e prazos de entrega.</p>
+        </div>
+        <div class="page-head__actions">
+          <div class="search">
+            <svg class="icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <label for="search" class="sr-only">Buscar placa, OS ou cliente</label>
+            <input type="search" id="search" class="input" placeholder="Buscar placa, OS ou cliente..." autocomplete="off" />
+          </div>
+          <button type="button" class="btn btn--red" id="newOsBtn">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+            Nova OS
+          </button>
+        </div>
+      </header>
+
+      <main class="page-body">
+        <!-- Indicadores -->
+        <section class="kpis" aria-label="Resumo da oficina">
+          <article class="kpi">
+            <span class="kpi__label">OS em andamento</span>
+            <strong class="kpi__value kpi__value--navy" id="kpiAndamento">12</strong>
+            <span class="kpi__hint">4 em diagnóstico elétrico</span>
+          </article>
+          <article class="kpi">
+            <span class="kpi__label">Aguardando peça</span>
+            <strong class="kpi__value kpi__value--warning" id="kpiPeca">3</strong>
+            <span class="kpi__hint">Previsão de chegada hoje</span>
+          </article>
+          <article class="kpi">
+            <span class="kpi__label">Prontas para entrega</span>
+            <strong class="kpi__value kpi__value--success" id="kpiProntas">5</strong>
+            <span class="kpi__hint">Clientes notificados</span>
+          </article>
+          <article class="kpi">
+            <span class="kpi__label">Faturamento do mês</span>
+            <strong class="kpi__value">R$ 28.450</strong>
+            <span class="kpi__hint kpi__hint--success">34 ordens concluídas</span>
+          </article>
+        </section>
+
+        <!-- Lista de OS -->
+        <section class="table-card" aria-label="Ordens de serviço">
+          <table class="os-table">
+            <thead>
+              <tr>
+                <th scope="col">Nº OS</th>
+                <th scope="col">Cliente</th>
+                <th scope="col">Veículo / Placa</th>
+                <th scope="col">Serviço principal</th>
+                <th scope="col">Status</th>
+                <th scope="col" class="num">Valor</th>
+              </tr>
+            </thead>
+            <tbody id="osBody"></tbody>
+          </table>
+          <p class="table-card__empty" id="osEmpty" hidden>Nenhuma ordem de serviço encontrada para essa busca.</p>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- ===================== ORDEM DE SERVIÇO (popup: nova / abrir) ===================== -->
+  <dialog class="modal" id="osModal" aria-labelledby="osModalTitle">
+    <form class="modal__box" id="osForm" novalidate>
+      <header class="modal__head">
+        <div>
+          <span class="mono modal__code" id="osModalCode">OS-2026-0413</span>
+          <h2 class="modal__title" id="osModalTitle">Nova ordem de serviço</h2>
+          <p class="modal__meta" id="osModalMeta" hidden></p>
+        </div>
+        <button type="button" class="modal__close" data-close aria-label="Fechar">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </header>
+
+      <div class="modal__body">
+        <!-- Status: troca rápida -->
+        <fieldset class="form-group">
+          <legend id="statusLegend">Etapa inicial</legend>
+          <div class="status-picker" role="radiogroup" aria-labelledby="statusLegend">
+            <label><input type="radio" name="status" value="recebido" checked /><span class="status-chip status-chip--recebido">Recebido</span></label>
+            <label><input type="radio" name="status" value="diagnostico" /><span class="status-chip status-chip--diagnostico">Diagnóstico</span></label>
+            <label><input type="radio" name="status" value="conserto" /><span class="status-chip status-chip--conserto">Em conserto</span></label>
+            <label><input type="radio" name="status" value="peca" /><span class="status-chip status-chip--peca">Aguardando peça</span></label>
+            <label><input type="radio" name="status" value="pronto" /><span class="status-chip status-chip--pronto">Pronto</span></label>
+            <label><input type="radio" name="status" value="entregue" /><span class="status-chip status-chip--entregue">Entregue</span></label>
+          </div>
+        </fieldset>
+
+        <fieldset class="form-group">
+          <legend>Cliente</legend>
+          <div class="form-grid">
+            <div class="field">
+              <label for="fCliente">Nome do cliente</label>
+              <input type="text" id="fCliente" name="cliente" class="input" placeholder="Ex.: Marcos Ferreira" required />
+            </div>
+            <div class="field">
+              <label for="fWhats">WhatsApp</label>
+              <input type="tel" id="fWhats" name="whatsapp" class="input" placeholder="(45) 99999-9999" inputmode="tel" required />
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset class="form-group">
+          <legend>Veículo</legend>
+          <div class="form-grid form-grid--vehicle">
+            <div class="field field--wide">
+              <label for="fVeiculo">Marca e modelo</label>
+              <input type="text" id="fVeiculo" name="veiculo" class="input" placeholder="Ex.: VW Gol 1.6" required />
+            </div>
+            <div class="field">
+              <label for="fPlaca">Placa</label>
+              <input type="text" id="fPlaca" name="placa" class="input mono" placeholder="ABC-1D23" maxlength="8" autocapitalize="characters" required />
+            </div>
+            <div class="field">
+              <label for="fAno">Ano</label>
+              <input type="text" id="fAno" name="ano" class="input" placeholder="2019" inputmode="numeric" maxlength="4" />
+            </div>
+            <div class="field">
+              <label for="fKm">Quilometragem</label>
+              <input type="text" id="fKm" name="km" class="input" placeholder="85.000" inputmode="numeric" />
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset class="form-group">
+          <legend>Serviço</legend>
+          <div class="form-grid">
+            <div class="field">
+              <label for="fServico">Serviço principal</label>
+              <div class="select">
+                <select id="fServico" name="servico" class="input" required>
+                  <option value="">Selecione</option>
+                  <option>Diagnóstico elétrico</option>
+                  <option>Injeção eletrônica</option>
+                  <option>Motor e transmissão</option>
+                  <option>Carga e partida</option>
+                  <option>Freios e suspensão</option>
+                  <option>Revisão preventiva</option>
+                  <option>Outro</option>
+                </select>
+                <svg class="icon" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+              </div>
+            </div>
+            <div class="field">
+              <label for="fTecnico">Técnico responsável</label>
+              <div class="select">
+                <select id="fTecnico" name="tecnico" class="input">
+                  <option>Ivan Oliveira</option>
+                  <option>A definir</option>
+                </select>
+                <svg class="icon" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+              </div>
+            </div>
+            <div class="field field--full">
+              <label for="fRelato">Relato do cliente</label>
+              <textarea id="fRelato" name="relato" class="input" rows="2" placeholder="Sintomas informados: luz da injeção acesa, falha na partida a frio, ruído..."></textarea>
+            </div>
+            <div class="field field--full">
+              <label for="fLaudo">Diagnóstico técnico e serviços executados</label>
+              <textarea id="fLaudo" name="laudo" class="input" rows="3" placeholder="Ex.: Alternador sem carga (12,1 V). Substituído regulador de tensão e revisado chicote do alternador."></textarea>
+            </div>
+            <div class="field">
+              <label for="fPrevisao">Previsão de entrega</label>
+              <input type="datetime-local" id="fPrevisao" name="previsao" class="input" />
+            </div>
+            <div class="field">
+              <label for="fValor">Valor estimado</label>
+              <div class="input-prefix">
+                <span>R$</span>
+                <input type="text" id="fValor" name="valor" class="input mono" placeholder="0,00" inputmode="numeric" />
+              </div>
+            </div>
+            <label class="checkbox field--full">
+              <input type="checkbox" name="notificar" checked />
+              <span class="checkbox__box" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+              <span id="notificarLabel">Avisar o cliente pelo WhatsApp</span>
+            </label>
+          </div>
+        </fieldset>
+
+        <!-- Histórico (somente ao abrir uma OS existente) -->
+        <fieldset class="form-group" id="historyGroup" hidden>
+          <legend>Histórico</legend>
+          <ol class="history" id="historyList"></ol>
+        </fieldset>
+
+        <p class="modal__feedback" id="osFeedback" role="alert"></p>
+      </div>
+
+      <footer class="modal__foot">
+        <div class="modal__foot-tools" id="pdfTools" hidden>
+          <button type="button" class="btn btn--outline" id="pdfDownload">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 11v6M9.5 14.5 12 17l2.5-2.5"/></svg>
+            Baixar PDF
+          </button>
+          <button type="button" class="btn btn--outline" id="pdfSend">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/></svg>
+            Enviar PDF
+          </button>
+        </div>
+        <div class="modal__foot-main">
+          <button type="button" class="btn btn--outline" data-close>Cancelar</button>
+          <button type="submit" class="btn btn--red" id="osSubmit">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>
+            <span id="osSubmitText">Abrir ordem de serviço</span>
+          </button>
+        </div>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- Documento A4 da OS (montado pelo painel.js para PDF/impressão) -->
+  <div class="os-doc-host" id="osDocHost" aria-hidden="true"></div>
+
+  <!-- Aviso rápido -->
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="assets/js/os-data.js"></script>
+  <script src="assets/js/painel.js"></script>
+</body>
+</html>

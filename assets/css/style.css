@@ -363,6 +363,18 @@ button, input, select, textarea { font: inherit; color: inherit; }
 }
 
 /* ---------- Status ---------- */
+#status .split { align-items: center; }          /* texto centralizado em relação ao card de rastreio */
+.status-perks {
+  display: grid; gap: 12px;
+  margin: var(--gutter-lg) 0 0; padding: var(--gutter-lg) 0 0; list-style: none;
+  border-top: 1px solid var(--outline-variant);
+}
+.status-perks li {                        /* label-lg */
+  display: flex; align-items: flex-start; gap: 12px;
+  font-size: 15px; font-weight: 600; line-height: 22px; letter-spacing: 0.1px;
+  color: var(--on-surface-variant);
+}
+.status-perks .icon { flex-shrink: 0; width: 20px; height: 20px; margin-top: 1px; color: var(--secondary); }
 .status-form { display: flex; gap: var(--gutter-sm); margin-top: var(--gutter-lg); }
 .status-form .input { flex: 1; min-width: 0; }
 .status-form .btn { flex-shrink: 0; }
@@ -400,6 +412,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 }
 .badge .icon { width: 12px; height: 12px; }
 .badge--green { background: var(--success); color: var(--on-success); }
+.badge--red { background: var(--secondary); color: var(--on-secondary); }
+.badge--warning { background: var(--warning); color: var(--on-warning); }
 
 .progress {
   display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--gutter-sm);
@@ -418,8 +432,29 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .progress__step.is-current { color: var(--secondary); }
 .progress__step.is-current .progress__bar { background: var(--secondary); }
 
+.status-card__client { margin-top: var(--gutter-xs); font-size: 15px; line-height: 23px; color: var(--on-surface-variant); }  /* body-md */
 .status-card__text { margin-top: var(--gutter-lg); font-size: 15px; line-height: 23px; color: var(--on-surface-variant); }
 .status-card .link-red { margin-top: var(--gutter-md); }
+
+/* Estado inicial (antes da primeira consulta) */
+.status-empty__head {
+  display: flex; align-items: flex-start; gap: var(--gutter-md);
+  padding-bottom: var(--gutter-md); border-bottom: 1px solid var(--outline-variant);
+}
+.status-empty__head .icon-box { flex-shrink: 0; background: var(--surface-container-lowest); border: 1px solid var(--outline-variant); color: var(--secondary); }
+.status-empty__head .icon-box .icon { color: var(--secondary); }
+.status-empty__head .status-card__title { margin-top: 0; }
+.status-empty__tips { display: grid; gap: 12px; margin: var(--gutter-lg) 0 0; padding: 0; list-style: none; }
+.status-empty__tips li {                  /* body-md */
+  display: flex; align-items: flex-start; gap: 12px;
+  font-size: 15px; line-height: 23px; color: var(--on-surface-variant);
+}
+.status-empty__tips .icon { flex-shrink: 0; width: 20px; height: 20px; margin-top: 1px; color: var(--brand-navy); }
+.status-empty__tips strong { font-weight: 600; color: var(--on-surface); }
+.status-empty__ex { display: block; }
+.status-empty__tips .mono { color: var(--on-surface); white-space: nowrap; }
+.progress--preview .progress__step { color: var(--on-surface-variant); }
+.status-empty .link-red { display: inline-block; margin-top: var(--gutter-lg); }
 
 /* ---------- Formulários ---------- */
 .input {
@@ -459,6 +494,30 @@ textarea.input { height: auto; min-height: 88px; padding: 12px var(--gutter-md);
   font-size: 13px; font-weight: 600; line-height: 18px; letter-spacing: 0.25px;
   color: var(--error);
 }
+
+/* ---------- Checkbox ---------- */
+.checkbox {
+  position: relative;
+  display: inline-flex; align-items: center; gap: var(--gutter-sm);
+  font-size: 15px; line-height: 23px; color: var(--on-surface-variant);
+  cursor: pointer; user-select: none;
+}
+.checkbox input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.checkbox__box {
+  display: grid; place-items: center; flex-shrink: 0;
+  width: 22px; height: 22px;
+  border: 2px solid var(--outline); border-radius: var(--rounded-full);
+  background: var(--surface-container-lowest);
+  transition: background-color var(--state-change), border-color var(--state-change);
+}
+.checkbox__box svg {
+  width: 14px; height: 14px;
+  fill: none; stroke: var(--on-primary); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round;
+  opacity: 0; transition: opacity var(--state-change);
+}
+.checkbox input:checked + .checkbox__box { background: var(--primary); border-color: var(--primary); }
+.checkbox input:checked + .checkbox__box svg { opacity: 1; }
+.checkbox input:focus-visible + .checkbox__box { outline: 2px solid var(--brand-navy); outline-offset: 2px; }
 
 /* ---------- Contato ---------- */
 .contact { margin-top: var(--gutter-lg); padding: var(--gutter-lg); display: grid; gap: var(--gutter-md); }

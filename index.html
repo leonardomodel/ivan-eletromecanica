@@ -250,7 +250,7 @@
 
           <form class="status-form" id="statusForm" autocomplete="off">
             <label for="statusQuery" class="sr-only">Placa ou número da OS</label>
-            <input type="text" id="statusQuery" class="input mono" value="OS-2026-0412" placeholder="Placa ou OS" />
+            <input type="text" id="statusQuery" class="input mono" placeholder="Placa ou nº da OS" />
             <button type="submit" class="btn btn--red">
               <svg class="icon" viewBox="0 0 24 24">
                 <circle cx="11" cy="11" r="7" />
@@ -260,13 +260,63 @@
             </button>
           </form>
           <p class="status-form__error" id="statusError" role="alert" hidden></p>
+
+          <ul class="status-perks">
+            <li>
+              <svg class="icon" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/></svg>
+              Aviso pelo WhatsApp a cada etapa do conserto
+            </li>
+            <li>
+              <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+              Previsão de entrega sempre atualizada pelo técnico
+            </li>
+            <li>
+              <svg class="icon" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.4 8.4 8 9 4.6-.6 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg>
+              Placa e dados do cliente exibidos de forma protegida
+            </li>
+          </ul>
         </div>
 
         <div class="status-card" id="statusCard" aria-live="polite">
+          <!-- Estado inicial: orienta o cliente antes da primeira consulta -->
+          <div class="status-empty" id="statusEmpty">
+            <div class="status-empty__head">
+              <span class="icon-box">
+                <svg class="icon" viewBox="0 0 24 24"><path d="M19 17h2l-1.4-4.2A2 2 0 0 0 17.7 11H6.3a2 2 0 0 0-1.9 1.8L3 17h2"/><path d="M5 17v2M19 17v2M5 17h14"/><path d="m7 11 1.5-4h7L17 11"/></svg>
+              </span>
+              <div>
+                <h3 class="status-card__title">Acompanhe seu veículo</h3>
+                <p class="status-card__client">Informe a placa ou o número da OS para ver em que etapa está o conserto.</p>
+              </div>
+            </div>
+
+            <ul class="status-empty__tips">
+              <li>
+                <svg class="icon" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="10" rx="2"/><path d="M6 12h.01M10 12h8"/></svg>
+                <span><strong>Placa do veículo</strong>, com ou sem traço.<span class="status-empty__ex">Ex.: <span class="mono">ABC-1D23</span></span></span>
+              </li>
+              <li>
+                <svg class="icon" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>
+                <span><strong>Número da OS</strong>, enviado no WhatsApp e no PDF da ordem de serviço.<span class="status-empty__ex">Ex.: <span class="mono">OS-2026-0412</span></span></span>
+              </li>
+            </ul>
+
+            <ol class="progress progress--preview" aria-hidden="true">
+              <li class="progress__step"><span class="progress__bar"></span>1. Recebido</li>
+              <li class="progress__step"><span class="progress__bar"></span>2. Diagnóstico</li>
+              <li class="progress__step"><span class="progress__bar"></span>3. Em conserto</li>
+              <li class="progress__step"><span class="progress__bar"></span>4. Pronto</li>
+            </ol>
+
+            <a href="https://wa.me/5545998465881?text=Ol%C3%A1!%20Gostaria%20de%20saber%20o%20status%20do%20meu%20ve%C3%ADculo." target="_blank" rel="noopener" class="link-red">Não tem a placa ou a OS em mãos? Fale com a oficina</a>
+          </div>
+
+          <div class="status-result" id="statusResult" hidden>
           <div class="status-card__top">
             <div>
-              <p class="status-card__meta mono" id="statusMeta">OS-2026-0412 • Placa ABC-1D23</p>
-              <h3 class="status-card__title" id="statusVehicle">VW Gol 1.6 MSI • 2019</h3>
+              <p class="status-card__meta mono" id="statusMeta">OS-2026-0412 • Placa A••-••23</p>
+              <h3 class="status-card__title" id="statusVehicle">VW Gol 1.6 • 2019</h3>
+              <p class="status-card__client" id="statusClient">Cliente: Marcos F.</p>
             </div>
             <span class="badge" id="statusBadge">
               <svg class="icon" viewBox="0 0 24 24">
@@ -284,9 +334,10 @@
           </ol>
 
           <p class="status-card__text" id="statusText">
-            Substituição do alternador e revisão de chicote em andamento. Previsão: hoje, 17h30.
+            Alternador sem carga (12,1 V com motor ligado). Substituição do alternador e revisão do chicote em andamento.
           </p>
           <a href="https://wa.me/5545998465881" target="_blank" rel="noopener" class="link-red" id="statusContact">Falar com a oficina</a>
+          </div>
         </div>
       </div>
     </section>
@@ -444,6 +495,7 @@
     </div>
   </footer>
 
+  <script src="assets/js/os-data.js"></script>
   <script src="assets/js/main.js"></script>
 </body>
 

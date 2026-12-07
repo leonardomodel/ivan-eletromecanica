@@ -33,7 +33,10 @@
       return;
     }
 
-    feedback.textContent = "O painel da oficina ainda está em implantação. Fale com o Ivan para liberar seu acesso.";
+    // Protótipo: aceita qualquer usuário/senha preenchidos. Não é autenticação real.
+    var store = form.elements.manter.checked ? localStorage : sessionStorage;
+    store.setItem("ivan_sessao", JSON.stringify({ usuario: user.value.trim(), em: new Date().toISOString() }));
+    location.href = "painel.html";
   });
 
   form.addEventListener("input", function (e) {

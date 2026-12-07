@@ -30,23 +30,20 @@
     if (window.innerWidth > 1100) setMenu(false);
   });
 
-  /* ---------- Consulta de status (dados de demonstração) ----------
-     Substituir por uma chamada à API do sistema da oficina quando existir. */
-  var ORDERS = [
-    {
-      os: "OS-2026-0412", placa: "ABC-1D23", veiculo: "VW Gol 1.6 MSI • 2019", etapa: 3,
-      texto: "Substituição do alternador e revisão de chicote em andamento. Previsão: hoje, 17h30."
-    },
-    {
-      os: "OS-2026-0398", placa: "QWE-4F56", veiculo: "Fiat Strada 1.4 • 2017", etapa: 2,
-      texto: "Leitura com scanner concluída. Orçamento enviado pelo WhatsApp, aguardando aprovação."
-    },
-    {
-      os: "OS-2026-0385", placa: "RTY-7G89", veiculo: "Chevrolet Onix 1.0 • 2020", etapa: 4,
-      texto: "Troca de pastilhas e discos dianteiros finalizada. Veículo pronto para retirada."
-    }
-  ];
+  /* ---------- Consulta de status ----------
+     Lê as OS cadastradas no painel (assets/js/os-data.js).
+     TODO: substituir por uma chamada à API do sistema da oficina quando existir. */
   var STEPS = ["Recebido", "Diagnóstico", "Em conserto", "Pronto"];
+  // Status do painel -> etapa da barra de progresso (1 a 4)
+  var ETAPA = { recebido: 1, diagnostico: 2, conserto: 3, peca: 3, pronto: 4, entregue: 4 };
+  var TEXTO_PADRAO = {
+    recebido: "Veículo recebido na oficina. Em breve ele entra em diagnóstico.",
+    diagnostico: "Diagnóstico em andamento. Assim que concluído, enviamos o orçamento pelo WhatsApp para aprovação.",
+    conserto: "Serviço em andamento.",
+    peca: "Aguardando a chegada de peça para continuar o serviço.",
+    pronto: "Serviço finalizado. Veículo pronto para retirada.",
+    entregue: "Veículo entregue. Obrigado pela confiança!"
+  };
 
   var statusForm = document.getElementById("statusForm");
   var statusQuery = document.getElementById("statusQuery");
@@ -57,26 +54,69 @@
     return String(v || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
   }
 
-  function renderOrder(o) {
-    document.getElementById("statusMeta").textContent = o.os + " • Placa " + o.placa;
-    document.getElementById("statusVehicle").textContent = o.veiculo;
-    document.getElementById("statusText").textContent = o.texto;
+  // Por segurança, mostra só a primeira letra e os dois últimos caracteres: ABC-1D23 -> A••-••23
+  function maskPlaca(placa) {
+    var p = normalize(placa);
+    if (p.length < 7) return "•••-••••";
+    return p[0] + "••-••" + p.slice(5);
+  }
 
-    var done = o.etapa === STEPS.length;
+  // Primeiro nome + inicial do sobrenome: "Marcos Ferreira" -> "Marcos F."
+  function shortName(nome) {
+    var parts = String(nome || "").trim().split(/\s+/);
+    return parts.length > 1 ? parts[0] + " " + parts[parts.length - 1][0] + "." : parts[0];
+  }
+
+  function fmtPrevisao(iso) {
+    var d = new Date(iso);
+    if (!iso || isNaN(d)) return "";
+    var hoje = new Date(), amanha = new Date();
+    amanha.setDate(hoje.getDate() + 1);
+    var hora = String(d.getHours()).padStart(2, "0") + "h" + String(d.getMinutes()).padStart(2, "0");
+    if (d.toDateString() === hoje.toDateString()) return "hoje, " + hora;
+    if (d.toDateString() === amanha.toDateString()) return "amanhã, " + hora;
+    return d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) + ", " + hora;
+  }
+
+  function renderOrder(o) {
+    var etapa = ETAPA[o.status] || 1;
+    var done = etapa === STEPS.length;
+
+    document.getElementById("statusMeta").textContent = o.os + " • Placa " + maskPlaca(o.placa);
+    document.getElementById("statusVehicle").textContent = o.veiculo + (o.ano ? " • " + o.ano : "");
+    document.getElementById("statusClient").textContent = "Cliente: " + shortName(o.cliente);
+
+    var texto = o.laudo || TEXTO_PADRAO[o.status] || "";
+    var prev = !done && fmtPrevisao(o.previsao);
+    if (prev) texto += (texto && !/[.!?]$/.test(texto) ? "." : "") + " Previsão: " + prev + ".";
+    document.getElementById("statusText").textContent = texto;
+
     var badge = document.getElementById("statusBadge");
     badge.classList.toggle("badge--green", done);
-    document.getElementById("statusBadgeText").textContent = STEPS[o.etapa - 1];
+    badge.classList.toggle("badge--red", o.status === "peca");
+    badge.classList.toggle("badge--warning", o.status === "diagnostico");
+    document.getElementById("statusBadgeText").textContent = window.IvanOS.STATUS[o.status] || STEPS[etapa - 1];
 
     var items = document.querySelectorAll("#statusSteps .progress__step");
     items.forEach(function (li, i) {
       var n = i + 1;
-      li.classList.toggle("is-done", n < o.etapa || (done && n === o.etapa));
-      li.classList.toggle("is-current", n === o.etapa && !done);
+      li.classList.toggle("is-done", n < etapa || (done && n === etapa));
+      li.classList.toggle("is-current", n === etapa && !done);
     });
 
     document.getElementById("statusContact").href =
       "https://wa.me/" + WHATSAPP + "?text=" +
-      encodeURIComponent("Olá! Gostaria de falar sobre a " + o.os + " (placa " + o.placa + ").");
+      encodeURIComponent("Olá! Gostaria de falar sobre a " + o.os + ".");
+  }
+
+  function findOrder(q) {
+    // Lido a cada busca para refletir o que acabou de ser salvo no painel
+    var list = window.IvanOS.load();
+    var byOs = list.filter(function (o) { return normalize(o.os) === q; })[0];
+    if (byOs) return byOs;
+    // Mesma placa em várias OS: mostra a mais recente
+    return list.filter(function (o) { return normalize(o.placa) === q; })
+      .sort(function (a, b) { return String(b.criadaEm).localeCompare(String(a.criadaEm)); })[0];
   }
 
   statusForm.addEventListener("submit", function (e) {
@@ -90,9 +130,7 @@
       return;
     }
 
-    var found = ORDERS.find(function (o) {
-      return normalize(o.os) === q || normalize(o.placa) === q;
-    });
+    var found = findOrder(q);
 
     if (!found) {
       statusError.textContent = "Nenhuma ordem de serviço encontrada. Confira os dados ou fale com a oficina.";
@@ -103,9 +141,12 @@
     statusCard.classList.add("is-loading");
     setTimeout(function () {
       renderOrder(found);
+      document.getElementById("statusEmpty").hidden = true;
+      document.getElementById("statusResult").hidden = false;
       statusCard.classList.remove("is-loading");
     }, 250);
   });
+
 
   /* ---------- Máscara de telefone ---------- */
   var phone = document.getElementById("qWhats");
