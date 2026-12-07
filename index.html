@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Eletromecânica Automotiva Ivan | Marechal Cândido Rondon - PR</title>
+  <meta name="description" content="Manutenção elétrica e mecânica automotiva em Marechal Cândido Rondon - PR. Diagnóstico eletrônico computadorizado, injeção, motor, freios e suspensão com orçamento transparente." />
+  <link rel="icon" href="assets/img/logo-ivan.png" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Mulish:wght@700;800&family=Radio+Canada+Big:wght@400;500;600&family=Source+Code+Pro:wght@500&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="assets/css/style.css" />
+</head>
+
+<body>
+
+  <!-- ===================== CABEÇALHO ===================== -->
+  <header class="header">
+    <div class="container header__inner">
+      <a href="#inicio" class="brand" aria-label="Eletromecânica Automotiva Ivan - início">
+        <span class="brand__logo">
+          <img src="assets/img/logo-ivan-horizontal.png" alt="Logo Ivan Eletromecânica" />
+        </span>
+      </a>
+
+      <nav class="nav" id="nav" aria-label="Navegação principal">
+        <ul class="nav__links">
+          <li><a href="#servicos">Serviços</a></li>
+          <li><a href="#status">Status do conserto</a></li>
+          <li><a href="#orcamento">Orçamento</a></li>
+          <li><a href="#localizacao">Localização</a></li>
+        </ul>
+        <div class="nav__actions">
+          <!-- TODO: apontar para a URL de login do sistema da oficina -->
+          <a href="#" class="btn btn--white btn--sm">
+            <svg class="icon" viewBox="0 0 24 24">
+              <rect x="5" y="11" width="14" height="10" rx="2" />
+              <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+            </svg>
+            Área da equipe
+          </a>
+          <a href="https://wa.me/5545998465881" target="_blank" rel="noopener" class="btn btn--red btn--sm">
+            <svg class="icon" viewBox="0 0 24 24">
+              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+              <path d="M8 9h8M8 13h5" />
+            </svg>
+            WhatsApp
+          </a>
+        </div>
+      </nav>
+
+      <button class="nav-toggle" id="navToggle" aria-label="Abrir menu" aria-expanded="false" aria-controls="nav">
+        <span></span><span></span><span></span>
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <!-- ===================== HERO ===================== -->
+    <section class="hero" id="inicio">
+      <div class="container hero__grid">
+        <div class="hero__content">
+          <span class="pill">
+            <svg class="icon icon--red" viewBox="0 0 24 24">
+              <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z" />
+              <circle cx="12" cy="10" r="3" />
+            </svg>
+            Marechal Cândido Rondon - PR
+          </span>
+
+          <h1 class="hero__title">Manutenção elétrica <br class="br-lg" />e mecânica para <br class="br-lg" />rodar sem surpresas</h1>
+
+          <p class="hero__text">
+            Diagnóstico eletrônico computadorizado, injeção, motor, freios e suspensão
+            com orçamento transparente antes de qualquer reparo.
+          </p>
+
+          <div class="hero__buttons">
+            <a href="https://wa.me/5545998465881" target="_blank" rel="noopener" class="btn btn--red">
+              <svg class="icon" viewBox="0 0 24 24">
+                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                <path d="M8 9h8M8 13h5" />
+              </svg>
+              Chamar no WhatsApp
+            </a>
+            <a href="#orcamento" class="btn btn--outline">Pedir orçamento no site</a>
+          </div>
+
+          <ul class="hero__stats">
+            <li>
+              <strong>100%</strong>
+              <span>Orçamento aprovado</span>
+            </li>
+            <li>
+              <strong>Scanner</strong>
+              <span>Leitura elétrica precisa</span>
+            </li>
+            <li>
+              <strong class="mono text-red">(45) 99846-5881</strong>
+              <span>Atendimento direto</span>
+            </li>
+          </ul>
+        </div>
+
+        <div class="hero__media media-placeholder">
+          <img src="assets/img/tecnico-mecanico.jpg" width="512" height="286" alt="Mecânico fazendo diagnóstico eletrônico com scanner no motor de um carro" />
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== SERVIÇOS ===================== -->
+    <section class="section section--gray" id="servicos">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <span class="eyebrow">Especialidades da oficina</span>
+            <h2 class="section-title">Soluções completas em <br class="br-lg" />elétrica e mecânica veicular</h2>
+          </div>
+          <p class="section-head__aside">
+            Atendimento para veículos leves e utilitários com controle rigoroso de peças e ordem de serviço.
+          </p>
+        </div>
+
+        <div class="services">
+          <!-- Card destaque -->
+          <article class="card service service--featured">
+            <div class="service__media media-placeholder">
+              <img src="assets/img/dignostico-eletrico.jpg" width="1600" height="1195" loading="lazy"
+                   alt="Técnico medindo a tensão da bateria com multímetro no motor de um carro" />
+            </div>
+            <div class="service__head">
+              <span class="icon-box">
+                <svg class="icon icon--red" viewBox="0 0 24 24">
+                  <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z" />
+                </svg>
+              </span>
+              <div>
+                <h3 class="service__title">Diagnóstico elétrico</h3>
+                <span class="service__subtitle">Leitura computadorizada</span>
+              </div>
+            </div>
+            <p class="service__text">
+              Rastreamento de falhas em chicotes, módulos eletrônicos, sensores e atuadores para
+              localizar a causa exata do problema sem trocas desnecessárias.
+            </p>
+            <div class="service__footer">
+              <a href="#orcamento" class="link-red">
+                Agendar diagnóstico
+                <svg class="icon" viewBox="0 0 24 24">
+                  <path d="M5 12h14M13 6l6 6-6 6" />
+                </svg>
+              </a>
+            </div>
+          </article>
+
+          <article class="card service">
+            <div class="service__head">
+              <span class="icon-box">
+                <svg class="icon icon--red" viewBox="0 0 24 24">
+                  <path d="M12 14l3.5-3.5" />
+                  <path d="M3.3 19A10 10 0 1 1 20.7 19" />
+                  <circle cx="12" cy="14" r="1.2" />
+                </svg>
+              </span>
+              <div>
+                <h3 class="service__title">Injeção eletrônica</h3>
+                <span class="service__subtitle">Desempenho e economia</span>
+              </div>
+            </div>
+            <p class="service__text">
+              Limpeza e teste de bicos injetores, corpo de borboleta, velas e cabos para partida
+              rápida e menor consumo.
+            </p>
+          </article>
+
+          <article class="card service">
+            <div class="service__head">
+              <span class="icon-box">
+                <svg class="icon icon--red" viewBox="0 0 24 24">
+                  <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
+                </svg>
+              </span>
+              <div>
+                <h3 class="service__title">Motor e transmissão</h3>
+                <span class="service__subtitle">Mecânica de precisão</span>
+              </div>
+            </div>
+            <p class="service__text">
+              Revisão preventiva e corretiva de motor, troca de correia dentada, embreagem,
+              arrefecimento e câmbio.
+            </p>
+          </article>
+
+          <article class="card service">
+            <div class="service__head">
+              <span class="icon-box">
+                <svg class="icon icon--red" viewBox="0 0 24 24">
+                  <rect x="7" y="4" width="10" height="17" rx="2" />
+                  <path d="M10 2h4" />
+                  <path d="M12.5 8 10.5 12.5h3l-2 4" />
+                </svg>
+              </span>
+              <div>
+                <h3 class="service__title">Carga e partida</h3>
+                <span class="service__subtitle">Baterias e alternadores</span>
+              </div>
+            </div>
+            <p class="service__text">
+              Teste de bateria, reparo completo de alternadores, motores de arranque e
+              verificação de fuga de corrente.
+            </p>
+          </article>
+
+          <article class="card service">
+            <div class="service__head">
+              <span class="icon-box">
+                <svg class="icon icon--red" viewBox="0 0 24 24">
+                  <rect x="3" y="4" width="8" height="16" rx="2" />
+                  <circle cx="7" cy="12" r="2" />
+                  <circle cx="16.5" cy="8.5" r="3.5" />
+                  <path d="M16.5 12v8M14 17h5" />
+                </svg>
+              </span>
+              <div>
+                <h3 class="service__title">Freios e suspensão</h3>
+                <span class="service__subtitle">Estabilidade e segurança</span>
+              </div>
+            </div>
+            <p class="service__text">
+              Substituição de pastilhas, discos, fluido de freio, amortecedores, bandejas e
+              revisão completa de suspensão.
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== STATUS DO CONSERTO ===================== -->
+    <section class="section" id="status">
+      <div class="container split">
+        <div class="split__intro">
+          <span class="eyebrow">Acompanhamento online</span>
+          <h2 class="section-title">Consulte o status <br class="br-lg" />do seu conserto</h2>
+          <p class="section-text">
+            Digite a placa do veículo ou o número da Ordem de Serviço para acompanhar cada etapa
+            da manutenção em tempo real.
+          </p>
+
+          <form class="status-form" id="statusForm" autocomplete="off">
+            <label for="statusQuery" class="sr-only">Placa ou número da OS</label>
+            <input type="text" id="statusQuery" class="input mono" value="OS-2026-0412" placeholder="Placa ou OS" />
+            <button type="submit" class="btn btn--red">
+              <svg class="icon" viewBox="0 0 24 24">
+                <circle cx="11" cy="11" r="7" />
+                <path d="m20 20-3.5-3.5" />
+              </svg>
+              Consultar status
+            </button>
+          </form>
+          <p class="status-form__error" id="statusError" role="alert" hidden></p>
+        </div>
+
+        <div class="status-card" id="statusCard" aria-live="polite">
+          <div class="status-card__top">
+            <div>
+              <p class="status-card__meta mono" id="statusMeta">OS-2026-0412 • Placa ABC-1D23</p>
+              <h3 class="status-card__title" id="statusVehicle">VW Gol 1.6 MSI • 2019</h3>
+            </div>
+            <span class="badge" id="statusBadge">
+              <svg class="icon" viewBox="0 0 24 24">
+                <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
+              </svg>
+              <span id="statusBadgeText">Em conserto</span>
+            </span>
+          </div>
+
+          <ol class="progress" id="statusSteps">
+            <li class="progress__step is-done"><span class="progress__bar"></span>1. Recebido</li>
+            <li class="progress__step is-done"><span class="progress__bar"></span>2. Diagnóstico</li>
+            <li class="progress__step is-current"><span class="progress__bar"></span>3. Em conserto</li>
+            <li class="progress__step"><span class="progress__bar"></span>4. Pronto</li>
+          </ol>
+
+          <p class="status-card__text" id="statusText">
+            Substituição do alternador e revisão de chicote em andamento. Previsão: hoje, 17h30.
+          </p>
+          <a href="https://wa.me/5545998465881" target="_blank" rel="noopener" class="link-red" id="statusContact">Falar com a oficina</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== ORÇAMENTO ===================== -->
+    <section class="section section--gray" id="orcamento">
+      <div class="container split">
+        <div class="split__intro">
+          <span class="eyebrow">Atendimento rápido</span>
+          <h2 class="section-title">Solicite seu orçamento <br class="br-lg" />sem compromisso</h2>
+          <p class="section-text">
+            Preencha os dados do veículo ou fale direto com o Ivan pelo WhatsApp para agendar sua avaliação.
+          </p>
+
+          <ul class="card contact">
+            <li class="contact__item">
+              <span class="icon-box icon-box--sm">
+                <svg class="icon icon--navy" viewBox="0 0 24 24">
+                  <path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z" />
+                </svg>
+              </span>
+              <div>
+                <span class="contact__label">Celular e WhatsApp</span>
+                <a href="tel:+5545998465881" class="contact__value mono">(45) 99846-5881</a>
+              </div>
+            </li>
+            <li class="contact__item">
+              <span class="icon-box icon-box--sm">
+                <svg class="icon icon--navy" viewBox="0 0 24 24">
+                  <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z" />
+                  <circle cx="12" cy="10" r="3" />
+                </svg>
+              </span>
+              <div>
+                <span class="contact__label">Cidade</span>
+                <span class="contact__value">Marechal Cândido Rondon - PR</span>
+              </div>
+            </li>
+            <li class="contact__item">
+              <span class="icon-box icon-box--sm">
+                <svg class="icon icon--navy" viewBox="0 0 24 24">
+                  <circle cx="12" cy="12" r="9" />
+                  <path d="M12 7v5l3 2" />
+                </svg>
+              </span>
+              <div>
+                <span class="contact__label">Horário de atendimento</span>
+                <span class="contact__value contact__value--sm">Seg a Sex: 08:00 - 18:00 | Sáb: 08:00 - 12:00</span>
+              </div>
+            </li>
+          </ul>
+        </div>
+
+        <form class="card quote-form" id="quoteForm" novalidate>
+          <div class="field">
+            <label for="qNome">Nome completo</label>
+            <input type="text" id="qNome" name="nome" class="input" placeholder="Ex.: Marcos Antônio Ferreira" required />
+          </div>
+          <div class="field">
+            <label for="qWhats">WhatsApp</label>
+            <div class="input-icon">
+              <svg class="icon" viewBox="0 0 24 24">
+                <path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z" />
+              </svg>
+              <input type="tel" id="qWhats" name="whatsapp" class="input" placeholder="(45) 99999-9999" inputmode="tel" required />
+            </div>
+          </div>
+          <div class="field">
+            <label for="qVeiculo">Veículo e ano</label>
+            <input type="text" id="qVeiculo" name="veiculo" class="input" placeholder="Ex.: VW Gol 1.6 2019" required />
+          </div>
+          <div class="field">
+            <label for="qServico">Serviço desejado</label>
+            <div class="select">
+              <select id="qServico" name="servico" class="input">
+                <option>Diagnóstico elétrico</option>
+                <option>Injeção eletrônica</option>
+                <option>Motor e transmissão</option>
+                <option>Carga e partida</option>
+                <option>Freios e suspensão</option>
+                <option>Outro</option>
+              </select>
+              <svg class="icon" viewBox="0 0 24 24">
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </div>
+          </div>
+          <div class="field field--full">
+            <label for="qMensagem">O que está acontecendo com o veículo?</label>
+            <textarea id="qMensagem" name="mensagem" class="input" rows="3" placeholder="Descreva sintomas como falha na partida, luz no painel ou ruído..."></textarea>
+          </div>
+          <div class="field field--full quote-form__actions">
+            <p class="quote-form__feedback" id="quoteFeedback" role="status"></p>
+            <button type="submit" class="btn btn--red">Solicitar orçamento agora</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- ===================== LOCALIZAÇÃO ===================== -->
+    <!-- Coordenadas da oficina: -24.5388429,-54.067883 (mapa e link "Como chegar") -->
+    <section class="location" id="localizacao">
+      <div class="container location__grid">
+        <div class="location__info">
+          <span class="eyebrow eyebrow--light">Localização</span>
+          <h2 class="location__title">Venha até a oficina</h2>
+          <p class="location__text">
+            Atendemos Marechal Cândido Rondon e região. Traga seu veículo para uma avaliação
+            com scanner e receba o orçamento antes de qualquer reparo.
+          </p>
+          <ul class="location__list">
+            <li>
+              <svg class="icon" viewBox="0 0 24 24">
+                <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z" />
+                <circle cx="12" cy="10" r="3" />
+              </svg>
+              Marechal Cândido Rondon - PR
+            </li>
+            <li>
+              <svg class="icon" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 7v5l3 2" />
+              </svg>
+              Seg a Sex: 08:00 - 18:00 | Sáb: 08:00 - 12:00
+            </li>
+          </ul>
+          <!-- Sem "origin": o Google Maps usa a localização atual do cliente como partida -->
+          <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-24.5388429,-54.067883&amp;travelmode=driving" target="_blank" rel="noopener" class="btn btn--white">
+            <svg class="icon" viewBox="0 0 24 24">
+              <path d="m3 11 19-9-9 19-2-8-8-2z" />
+            </svg>
+            Como chegar
+          </a>
+        </div>
+        <div class="location__map">
+          <!-- Mapa do Google: -24.5388429,-54.067883 (só carrega com o site servido por http/https) -->
+          <iframe
+            title="Mapa: Eletromecânica Automotiva Ivan em Marechal Cândido Rondon - PR"
+            src="https://www.google.com/maps?q=-24.5388429,-54.067883&amp;z=17&amp;hl=pt-BR&amp;output=embed"
+            loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ===================== RODAPÉ ===================== -->
+  <footer class="footer">
+    <div class="container footer__inner">
+      <div class="footer__brand">
+        <img src="assets/img/logo-ivan-horizontal.png" alt="Ivan Eletromecânica" class="footer__logo" />
+        <span>Marechal Cândido Rondon - PR • (45) 99846-5881</span>
+      </div>
+      <p class="footer__credit">Desenvolvido por <strong><span class="footer__credit-lm">LM</span>TECH DEVWEB</strong></p>
+      <p class="footer__copy">© <span id="year">2026</span> Eletromecânica Automotiva Ivan. Todos os direitos reservados.</p>
+    </div>
+  </footer>
+
+  <script src="assets/js/main.js"></script>
+</body>
+
+</html>
