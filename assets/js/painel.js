@@ -122,6 +122,7 @@
   function openNew() {
     editing = null;
     resetForm();
+    clienteBlock.hidden = true;
     codeEl.textContent = OS.nextOsCode(ordens);
     titleEl.textContent = "Nova ordem de serviço";
     metaEl.hidden = true;
@@ -519,6 +520,30 @@
     });
   }
 
+  /* ---------- Cliente inadimplente: não pode abrir nova OS (somente orçamento) ---------- */
+  var clienteBlock = document.getElementById("clienteBlock");
+  function clienteBloqueado() {
+    if (editing) return null; // só vale para abrir OS nova
+    var c = OS.clienteDe({ cliente: f.cliente.value, whatsapp: f.whatsapp.value });
+    return c && c.inadimplente ? c : null;
+  }
+  function checarInadimplente() {
+    var c = clienteBloqueado();
+    clienteBlock.hidden = !c;
+    if (c) {
+      clienteBlock.innerHTML = ICON_LOCK + '<span class="cli-block__text"><strong>' + esc(c.nome) + " está como inadimplente.</strong> " +
+        "Não é possível abrir nova ordem de serviço para este cliente, somente orçamento." +
+        (c.inadimplenciaObs ? '<small>Pendência: ' + esc(c.inadimplenciaObs) + "</small>" : "") + "</span>" +
+        '<span class="cli-block__actions">' +
+          '<a class="btn btn--outline btn--sm" href="orcamentos.html?cliente=' + encodeURIComponent(c.id) + '">Criar orçamento</a>' +
+          '<a class="btn btn--outline btn--sm" href="clientes.html?abrir=' + encodeURIComponent(c.id) + '">Ver cadastro</a>' +
+        "</span>";
+    }
+    return c;
+  }
+  f.cliente.addEventListener("input", checarInadimplente);
+  f.whatsapp.addEventListener("input", checarInadimplente);
+
   /* Máscaras */
   f.whatsapp.addEventListener("input", function () {
     var d = this.value.replace(/\D/g, "").slice(0, 11), out = d;
@@ -602,6 +627,12 @@
     var agora = nowLocalISO();
     var ordem, criada = !editing, mudouStatus = false;
 
+    if (criada && checarInadimplente()) {
+      feedback.textContent = "Cliente inadimplente: a OS não pode ser aberta. Crie um orçamento para este cliente.";
+      clienteBlock.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      return;
+    }
+
     if (!criada && dados.status !== editing.status) {
       var bloqueio = OS.bloqueioEtapa(editing, dados.status, orcAtual);
       if (bloqueio) { showBlock(bloqueio); return; }
@@ -616,6 +647,7 @@
       ordem.criadaEm = agora;
       ordem.historico = [hist(dados.status, agora)];
       ordens.unshift(ordem);
+      OS.registrarCliente(ordem, agora); // cliente novo entra no cadastro
 
       var kpi = document.getElementById(dados.status === "peca" ? "kpiPeca" : "kpiAndamento");
       kpi.textContent = String((parseInt(kpi.textContent, 10) || 0) + 1);
@@ -878,6 +910,22 @@
     var o = currentOrdem();
     window.IvanPDF.send(this, buildDoc(o), pdfFileName(o), foneWhats(o.whatsapp), msgPdf(o), o.os);
   });
+
+  /* ---------- Nova OS para um cliente do cadastro: painel.html?cliente=CLI-0342 ---------- */
+  var cliParam = App.param("cliente");
+  if (cliParam) {
+    history.replaceState(null, "", "painel.html");
+    var cli = OS.find(OS.loadCli(), "id", cliParam);
+    if (cli) {
+      openNew();
+      f.cliente.value = cli.nome;
+      f.whatsapp.value = cli.whatsapp || "";
+      var veics = OS.veiculosDoCliente(cli, ordens);
+      if (veics.length === 1) { f.veiculo.value = veics[0].veiculo; f.placa.value = veics[0].placa; f.ano.value = veics[0].ano || ""; }
+      checarInadimplente();
+      (veics.length === 1 ? f.km : f.veiculo).focus();
+    }
+  }
 
   /* ---------- Abrir OS pelo endereço: painel.html?abrir=OS-2026-0412 ---------- */
   var abrirOs = App.param("abrir");

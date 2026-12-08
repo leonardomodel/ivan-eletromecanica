@@ -61,9 +61,17 @@
   var empty = document.getElementById("orcEmpty");
   var search = document.getElementById("search");
 
+  // Cliente inadimplente não pode ter OS gerada (somente orçamento)
+  function clienteInadimplente(o) {
+    var c = OS.clienteDe(o);
+    return c && c.inadimplente ? c : null;
+  }
+  var ICON_LOCK = '<svg class="icon" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+
   function acaoHtml(o) {
     if (o.os) return '<a class="row-action row-action--navy" href="painel.html?abrir=' + encodeURIComponent(o.os) + '" data-acao="ver-os">Ver OS</a>';
     if (o.situacao === "recusado") return '<span class="row-action row-action--muted">—</span>';
+    if (clienteInadimplente(o)) return '<button type="button" class="row-action row-action--locked" data-acao="gerar-os" title="Cliente inadimplente: OS bloqueada">' + ICON_LOCK + "Gerar OS</button>";
     return '<button type="button" class="row-action row-action--red" data-acao="gerar-os">Gerar OS</button>';
   }
 
@@ -116,6 +124,11 @@
      ========================================================= */
   function gerarOs(orc) {
     if (!orc || orc.os) return;
+    var devedor = clienteInadimplente(orc);
+    if (devedor) {
+      toast(devedor.nome + " está como inadimplente: não é possível gerar OS. Regularize o cadastro em Clientes para liberar.", 7000);
+      return;
+    }
     var ordens = OS.load();
     var agora = App.nowLocalISO();
     var code = OS.nextOsCode(ordens);
@@ -488,6 +501,7 @@
       orc.criadoEm = agora;
       orc.historico = [{ situacao: "aguardando", em: agora }];
       orcamentos.unshift(orc);
+      OS.registrarCliente(orc, agora); // cliente novo entra no cadastro
     } else {
       orc = editing;
       Object.keys(dados).forEach(function (k) { orc[k] = dados[k]; });
@@ -669,8 +683,21 @@
   render();
 
   // orcamentos.html?abrir=ORC-0198  |  orcamentos.html?nova=OS-2026-0411 (orçamento pedido pela OS)
-  var abrir = App.param("abrir"), nova = App.param("nova");
-  if (abrir || nova) history.replaceState(null, "", "orcamentos.html");
+  var abrir = App.param("abrir"), nova = App.param("nova"), cliParam = App.param("cliente");
+  if (abrir || nova || cliParam) history.replaceState(null, "", "orcamentos.html");
+  if (cliParam) {
+    var cli = OS.find(OS.loadCli(), "id", cliParam);
+    if (cli) {
+      openNew(null);
+      f.cliente.value = cli.nome;
+      f.whatsapp.value = cli.whatsapp || "";
+      var veics = OS.veiculosDoCliente(cli);
+      if (veics.length === 1) { f.veiculo.value = veics[0].veiculo; f.placa.value = veics[0].placa; f.ano.value = veics[0].ano || ""; }
+      metaEl.textContent = "Cliente " + cli.id + (cli.inadimplente ? " · inadimplente: somente orçamento, a OS fica bloqueada" : "");
+      metaEl.hidden = false;
+      (veics.length === 1 ? itemsEl.querySelector("input") : f.veiculo).focus();
+    }
+  }
   if (abrir) openOrc(findOrc(abrir));
   if (nova) {
     var os = OS.find(OS.load(), "os", nova);

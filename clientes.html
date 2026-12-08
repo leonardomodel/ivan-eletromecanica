@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Clientes | Oficina Ivan — Gestão interna</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <link rel="icon" href="assets/img/logo-ivan.png" />
+
+  <!-- Protótipo sem backend: sem sessão salva, volta para o login (não é segurança real) -->
+  <script>
+    if (!sessionStorage.getItem("ivan_sessao") && !localStorage.getItem("ivan_sessao")) {
+      location.replace("login.html");
+    }
+  </script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Mulish:wght@700;800&family=Radio+Canada+Big:wght@400;500;600&family=Source+Code+Pro:wght@500&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="assets/css/style.css" />
+  <link rel="stylesheet" href="assets/css/painel.css" />
+</head>
+<body class="app-page">
+
+  <div class="app">
+    <!-- ===================== MENU LATERAL ===================== -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar__brand">
+        <a href="painel.html" class="brand__logo sidebar__logo" aria-label="Painel da Oficina Ivan">
+          <img src="assets/img/logo-ivan-horizontal.png" alt="Logo Ivan Eletromecânica" />
+        </a>
+        <div class="sidebar__name">
+          <strong>Oficina Ivan</strong>
+          <span>Gestão interna</span>
+        </div>
+      </div>
+
+      <nav class="sidebar__nav" aria-label="Módulos do sistema">
+        <a href="painel.html" class="sidebar__link">
+          <svg class="icon" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/></svg>
+          Ordens de Serviço
+        </a>
+        <a href="orcamentos.html" class="sidebar__link">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 11v6M14.5 12.5c-.5-.8-1.4-1-2.5-1s-2 .6-2 1.5 1 1.3 2 1.5 2 .6 2 1.5-1 1.5-2 1.5-2-.2-2.5-1"/></svg>
+          Orçamentos
+        </a>
+        <a href="clientes.html" class="sidebar__link is-active" aria-current="page">
+          <svg class="icon" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.5A6.5 6.5 0 0 1 21.5 20"/></svg>
+          Clientes
+        </a>
+        <a href="#" class="sidebar__link" data-soon>
+          <svg class="icon" viewBox="0 0 24 24"><path d="M5 17h14M5 17v2.5M19 17v2.5M3.5 12l2-5.5A2 2 0 0 1 7.4 5h9.2a2 2 0 0 1 1.9 1.5l2 5.5"/><rect x="3" y="11" width="18" height="6" rx="2"/><path d="M7 14h.01M17 14h.01"/></svg>
+          Veículos
+        </a>
+        <a href="#" class="sidebar__link" data-soon>
+          <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 13h6"/></svg>
+          Controle de Peças
+        </a>
+      </nav>
+
+      <div class="sidebar__user">
+        <span class="sidebar__avatar" aria-hidden="true">
+          <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+        </span>
+        <div class="sidebar__user-info">
+          <strong>Ivan Oliveira</strong>
+          <span>Responsável técnico</span>
+        </div>
+        <button type="button" class="sidebar__logout" id="logout" aria-label="Sair do sistema" title="Sair do sistema">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
+        </button>
+      </div>
+    </aside>
+    <div class="sidebar-backdrop" id="sidebarBackdrop" hidden></div>
+
+    <!-- ===================== CONTEÚDO ===================== -->
+    <div class="app__main">
+      <!-- Barra superior (somente tablet/celular) -->
+      <div class="topbar">
+        <button type="button" class="topbar__menu" id="menuToggle" aria-label="Abrir menu" aria-expanded="false" aria-controls="sidebar">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+        <a href="painel.html" class="brand__logo topbar__logo" aria-label="Painel da Oficina Ivan">
+          <img src="assets/img/logo-ivan-horizontal.png" alt="Logo Ivan Eletromecânica" />
+        </a>
+      </div>
+
+      <header class="page-head">
+        <div>
+          <h1 class="page-head__title">Cadastro de Clientes</h1>
+          <p class="page-head__text">Consulte contatos, histórico de serviços e veículos vinculados a cada proprietário.</p>
+        </div>
+        <div class="page-head__actions">
+          <div class="search">
+            <svg class="icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <label for="search" class="sr-only">Buscar nome, CPF ou telefone</label>
+            <input type="search" id="search" class="input" placeholder="Buscar nome, CPF ou telefone" autocomplete="off" />
+          </div>
+          <button type="button" class="btn btn--red" id="newCliBtn">
+            <svg class="icon" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M19 8v6M16 11h6"/></svg>
+            Novo cliente
+          </button>
+        </div>
+      </header>
+
+      <main class="page-body">
+        <!-- Indicadores -->
+        <section class="kpis kpis--3" aria-label="Resumo dos clientes">
+          <article class="kpi">
+            <span class="kpi__label">Total cadastrados</span>
+            <strong class="kpi__value kpi__value--navy" id="kpiTotal">0</strong>
+            <span class="kpi__hint">Marechal Cândido Rondon e região</span>
+          </article>
+          <article class="kpi">
+            <span class="kpi__label">Novos no mês</span>
+            <strong class="kpi__value kpi__value--success" id="kpiNovos">0</strong>
+            <span class="kpi__hint kpi__hint--success">Via site e balcão</span>
+          </article>
+          <article class="kpi">
+            <span class="kpi__label">Clientes frotistas / empresas</span>
+            <strong class="kpi__value" id="kpiEmpresas">0</strong>
+            <span class="kpi__hint">Contratos mensais</span>
+          </article>
+        </section>
+
+        <!-- Lista de clientes -->
+        <p class="table-hint">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M9 9l5 12 1.8-5.2L21 14z"/><path d="M7.2 2.2 8 5.1M5.1 8 2.2 7.2M14 4.1 12 6.2M6.2 12l-2.1 2"/></svg>
+          <span>Use o botão <strong>Abrir ›</strong> (ou clique na linha) para ver e editar o cadastro. Clique no número da <strong>última OS</strong> para abrir a ordem de serviço.</span>
+        </p>
+
+        <section class="table-card" aria-label="Clientes">
+          <table class="os-table cli-table">
+            <thead>
+              <tr>
+                <th scope="col">Nome completo</th>
+                <th scope="col">CPF / CNPJ</th>
+                <th scope="col">WhatsApp</th>
+                <th scope="col">Cidade</th>
+                <th scope="col" class="num">Veículos</th>
+                <th scope="col" class="num">Última OS</th>
+                <th scope="col"><span class="sr-only">Abrir</span></th>
+              </tr>
+            </thead>
+            <tbody id="cliBody"></tbody>
+          </table>
+          <p class="table-card__empty" id="cliEmpty" hidden>Nenhum cliente encontrado para essa busca.</p>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- ===================== CLIENTE (popup: novo / abrir) ===================== -->
+  <dialog class="modal modal--wide" id="cliModal" aria-labelledby="cliModalTitle">
+    <form class="modal__box" id="cliForm" novalidate>
+      <header class="modal__head">
+        <div>
+          <span class="mono modal__code" id="cliModalCode">CLI-0343</span>
+          <h2 class="modal__title" id="cliModalTitle">Novo cliente</h2>
+          <p class="modal__meta" id="cliModalMeta" hidden></p>
+        </div>
+        <button type="button" class="modal__close" data-close aria-label="Fechar">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </header>
+
+      <div class="modal__body">
+        <!-- Aviso de inadimplência -->
+        <p class="stage-block cli-alert" id="cliAlert" role="status" hidden>
+          <svg class="icon" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+          <span id="cliAlertText"></span>
+        </p>
+
+        <fieldset class="form-group">
+          <legend>Dados do cliente</legend>
+          <div class="form-grid">
+            <div class="field">
+              <label for="cNome">Nome completo</label>
+              <input type="text" id="cNome" name="nome" class="input" placeholder="Ex.: Marcos Ferreira" autocomplete="off" required />
+            </div>
+            <div class="field">
+              <label for="cDoc">CPF / CNPJ</label>
+              <input type="text" id="cDoc" name="doc" class="input mono" placeholder="000.000.000-00" inputmode="numeric" autocomplete="off" />
+            </div>
+            <div class="field">
+              <label for="cWhats">WhatsApp</label>
+              <input type="tel" id="cWhats" name="whatsapp" class="input" placeholder="(45) 99999-9999" inputmode="tel" required />
+            </div>
+            <div class="field">
+              <label for="cEmail">E-mail</label>
+              <input type="email" id="cEmail" name="email" class="input" placeholder="nome@email.com" autocomplete="off" />
+            </div>
+            <div class="field">
+              <label for="cCidade">Cidade</label>
+              <input type="text" id="cCidade" name="cidade" class="input" placeholder="Ex.: Marechal Cândido Rondon" />
+            </div>
+            <div class="field">
+              <label for="cTipo">Tipo de cliente</label>
+              <div class="select">
+                <select id="cTipo" name="tipo" class="input">
+                  <option value="particular">Particular</option>
+                  <option value="empresa">Frotista / empresa</option>
+                </select>
+                <svg class="icon" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+              </div>
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset class="form-group">
+          <legend>Situação financeira</legend>
+          <label class="checkbox">
+            <input type="checkbox" name="inadimplente" id="cInadimplente" />
+            <span class="checkbox__box" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+            <span>Cliente inadimplente: bloquear novas ordens de serviço</span>
+          </label>
+          <small class="field-hint">Com essa marcação, o cliente só pode receber orçamentos. A abertura de OS volta a ser liberada quando a marcação for retirada.</small>
+          <div class="field cli-pendencia" id="cliPendencia" hidden>
+            <label for="cPendencia">O que está em aberto</label>
+            <textarea id="cPendencia" name="inadimplenciaObs" class="input" rows="2" placeholder="Ex.: OS-2026-0371 com R$ 980,00 em aberto desde 10/11/2026."></textarea>
+          </div>
+        </fieldset>
+
+        <fieldset class="form-group">
+          <legend>Veículos</legend>
+          <div class="cli-veiculos" id="cliVeiculos" aria-live="polite"></div>
+          <div class="orc-items__add">
+            <button type="button" class="btn btn--outline btn--sm" id="addVeiculo">
+              <svg class="icon" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+              Adicionar veículo
+            </button>
+          </div>
+        </fieldset>
+
+        <!-- Ordens de serviço do cliente (somente ao abrir um cadastro existente) -->
+        <fieldset class="form-group" id="cliOsGroup" hidden>
+          <legend>Ordens de serviço</legend>
+          <ul class="cli-os" id="cliOsList"></ul>
+        </fieldset>
+
+        <fieldset class="form-group">
+          <legend>Observações</legend>
+          <div class="field">
+            <label for="cObs" class="sr-only">Observações</label>
+            <textarea id="cObs" name="obs" class="input" rows="2" placeholder="Ex.: preferência de contato, condições de pagamento, contrato da frota..."></textarea>
+          </div>
+        </fieldset>
+
+        <p class="modal__feedback" id="cliFeedback" role="alert"></p>
+      </div>
+
+      <footer class="modal__foot">
+        <div class="modal__foot-tools" id="cliTools" hidden>
+          <button type="button" class="btn btn--outline" id="cliNovaOs">
+            <svg class="icon" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M12 10v6M9 13h6"/></svg>
+            <span>Nova OS</span>
+          </button>
+          <button type="button" class="btn btn--outline" id="cliNovoOrc">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 11v6M9 14h6"/></svg>
+            Novo orçamento
+          </button>
+        </div>
+        <div class="modal__foot-main">
+          <button type="button" class="btn btn--outline" data-close>Cancelar</button>
+          <button type="submit" class="btn btn--red">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>
+            <span id="cliSubmitText">Salvar cliente</span>
+          </button>
+        </div>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- Aviso rápido -->
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="assets/js/whatsapp.js"></script>
+  <script src="assets/js/os-data.js"></script>
+  <script src="assets/js/app.js"></script>
+  <script src="assets/js/clientes.js"></script>
+</body>
+</html>
