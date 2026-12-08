@@ -130,10 +130,6 @@
             <span>Use <strong>Abrir ›</strong> para ver as movimentações da peça. Peças usadas nas OS <strong>saem do estoque automaticamente</strong>.</span>
           </p>
           <div class="est-toolbar__tools">
-            <button type="button" class="est-filtro" id="filtroAlerta" aria-pressed="false">
-              <svg class="icon" viewBox="0 0 24 24"><path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/></svg>
-              Só abaixo do mínimo
-            </button>
             <div class="search">
               <svg class="icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
               <label for="search" class="sr-only">Buscar peça</label>
@@ -141,6 +137,8 @@
             </div>
           </div>
         </div>
+
+        <div class="sit-filtro" id="sitFiltro" role="group" aria-label="Filtrar peças por situação do estoque"></div>
 
         <!-- Lista de peças -->
         <section class="table-card" aria-label="Peças em estoque">

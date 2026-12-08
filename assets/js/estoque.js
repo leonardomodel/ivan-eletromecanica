@@ -49,17 +49,34 @@
   var body = document.getElementById("estBody");
   var empty = document.getElementById("estEmpty");
   var search = document.getElementById("search");
-  var filtroBtn = document.getElementById("filtroAlerta");
   var kpiAlertaBtn = document.getElementById("kpiAlertaBtn");
-  var soAlerta = false;
+  var ICON_ALERTA = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/></svg>';
+
+  // Filtro por situação. "Abaixo do mínimo" junta estoque baixo, crítico e sem estoque (mesmo filtro do indicador de alerta)
+  var filtro = App.filtroSituacao(document.getElementById("sitFiltro"),
+    [{ valor: "", rotulo: "Todas" }, { valor: "alerta", rotulo: "Abaixo do mínimo", icone: ICON_ALERTA }].concat(
+      ["normal", "baixo", "critico", "zero"].map(function (k) {
+        return { valor: k, rotulo: OS.SITUACAO_ESTOQUE[k], cor: "est-status--" + k };
+      })),
+    function () { marcarKpi(); render(); });
+  function passa(sitPeca, sit) {
+    return !sit || (sit === "alerta" ? sitPeca !== "normal" : sitPeca === sit);
+  }
+  function marcarKpi() { kpiAlertaBtn.setAttribute("aria-pressed", String(filtro.valor() === "alerta")); }
 
   function render(highlight) {
-    var termos = simples(search.value).trim().split(/\s+/).filter(Boolean);
-    var linhas = pecas.map(function (p) { return { p: p, i: infoPeca(p) }; }).filter(function (x) {
-      if (soAlerta && x.i.sit === "normal") return false;
+    var termos = simples(search.value).trim().split(/\s+/).filter(Boolean), sit = filtro.valor();
+    var achadas = pecas.map(function (p) { return { p: p, i: infoPeca(p) }; }).filter(function (x) {
       var alvo = simples(x.p.codigo + " " + x.p.descricao + " " + x.p.categoria + " " + (x.p.local || ""));
       return termos.every(function (t) { return alvo.indexOf(t) !== -1; });
     });
+    var contagens = { "": achadas.length, alerta: 0 };
+    achadas.forEach(function (x) {
+      contagens[x.i.sit] = (contagens[x.i.sit] || 0) + 1;
+      if (x.i.sit !== "normal") contagens.alerta++;
+    });
+    filtro.contar(contagens);
+    var linhas = achadas.filter(function (x) { return passa(x.i.sit, sit); });
 
     body.innerHTML = linhas.map(function (x) {
       var p = x.p, i = x.i;
@@ -76,18 +93,18 @@
     }).join("");
 
     empty.hidden = linhas.length > 0;
-    empty.textContent = soAlerta && !termos.length ? "Nenhuma peça abaixo do estoque mínimo. 👍" : "Nenhuma peça encontrada para essa busca.";
+    empty.textContent = termos.length ? "Nenhuma peça encontrada para essa busca." :
+      sit === "alerta" ? "Nenhuma peça abaixo do estoque mínimo. 👍" :
+      sit ? "Nenhuma peça com situação “" + filtro.rotulo(sit) + "”." : "Nenhuma peça cadastrada.";
     renderKpis();
   }
 
-  function setFiltro(on) {
-    soAlerta = on;
-    filtroBtn.setAttribute("aria-pressed", String(on));
-    kpiAlertaBtn.setAttribute("aria-pressed", String(on));
+  function setFiltro(sit) {
+    filtro.definir(sit);
+    marcarKpi();
     render();
   }
-  filtroBtn.addEventListener("click", function () { setFiltro(!soAlerta); });
-  kpiAlertaBtn.addEventListener("click", function () { setFiltro(!soAlerta); });
+  kpiAlertaBtn.addEventListener("click", function () { setFiltro(filtro.valor() === "alerta" ? "" : "alerta"); });
   search.addEventListener("input", function () { render(); });
   body.addEventListener("click", function (e) {
     var tr = e.target.closest("tr[data-peca]");
@@ -309,6 +326,7 @@
     }
     recarregar();
     search.value = "";
+    if (!passa(infoPeca(p).sit, filtro.valor())) setFiltro(""); // a peça salva precisa aparecer na lista
     render(p.id);
     modal.close();
     toast(criada ? p.codigo + " cadastrada" + (Number(f.qtd.value) > 0 ? " com " + un(Number(f.qtd.value)) + " em estoque." : ". Registre a entrada quando a peça chegar.") : p.codigo + " atualizada.", 5000);
@@ -439,7 +457,7 @@
   // estoque.html?abrir=PEC-0012 | ?entrada=PEC-0006 (registrar chegada da peça) | ?nova=descrição | ?alerta=1
   var abrir = App.param("abrir"), entradaDe = App.param("entrada"), nova = App.param("nova"), alerta = App.param("alerta");
   if (abrir || entradaDe || nova !== null || alerta) history.replaceState(null, "", "estoque.html");
-  if (alerta) setFiltro(true);
+  if (alerta) setFiltro("alerta");
   if (abrir) openPeca(findPeca(abrir));
   else if (entradaDe) openMov("entrada", findPeca(entradaDe));
   else if (nova !== null) openNew(nova);

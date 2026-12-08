@@ -38,11 +38,22 @@
   var empty = document.getElementById("osEmpty");
   var search = document.getElementById("search");
 
+  // Filtro por situação: chips com a contagem de cada etapa
+  var filtro = App.filtroSituacao(document.getElementById("sitFiltro"),
+    [{ valor: "", rotulo: "Todas" }].concat(Object.keys(STATUS).map(function (k) {
+      return { valor: k, rotulo: STATUS[k], cor: "status--" + k };
+    })),
+    function () { render(); });
+
   function render(highlight) {
-    var q = norm(search.value);
-    var list = ordens.filter(function (o) {
+    var q = norm(search.value), sit = filtro.valor();
+    var achadas = ordens.filter(function (o) {
       return !q || [o.os, o.placa, o.cliente, o.veiculo].some(function (v) { return norm(v).indexOf(q) !== -1; });
     });
+    var contagens = { "": achadas.length };
+    achadas.forEach(function (o) { contagens[o.status] = (contagens[o.status] || 0) + 1; });
+    filtro.contar(contagens);
+    var list = sit ? achadas.filter(function (o) { return o.status === sit; }) : achadas;
 
     body.innerHTML = list.map(function (o) {
       return '<tr class="is-clickable' + (o.os === highlight ? " is-new" : "") + '" data-os="' + esc(o.os) + '" tabindex="0" aria-label="Abrir ' + esc(o.os) + " de " + esc(o.cliente) + '">' +
@@ -58,6 +69,7 @@
     }).join("");
 
     empty.hidden = list.length > 0;
+    empty.textContent = sit && !q ? "Nenhuma OS com situação “" + filtro.rotulo(sit) + "”." : "Nenhuma ordem de serviço encontrada.";
   }
 
   search.addEventListener("input", function () { render(); });
@@ -861,6 +873,7 @@
     save();
     var estoque = OS.baixarEstoque(ordem, orcAtual, agora);
     search.value = "";
+    if (filtro.valor() && filtro.valor() !== ordem.status) filtro.definir(""); // a OS salva precisa aparecer na lista
     render(ordem.os);
     modal.close();
     toast((criada ? ordem.os + " aberta para " + ordem.cliente + "." :

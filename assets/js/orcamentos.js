@@ -75,11 +75,22 @@
     return '<button type="button" class="row-action row-action--red" data-acao="gerar-os">Gerar OS</button>';
   }
 
+  // Filtro por situação: chips com a contagem de cada situação
+  var filtro = App.filtroSituacao(document.getElementById("sitFiltro"),
+    [{ valor: "", rotulo: "Todos" }].concat(["aguardando", "aprovado", "recusado", "vencido"].map(function (k) {
+      return { valor: k, rotulo: rotuloSituacao(k), cor: "orc-status--" + k };
+    })),
+    function () { render(); });
+
   function render(highlight) {
-    var q = norm(search.value);
-    var list = orcamentos.filter(function (o) {
+    var q = norm(search.value), sit = filtro.valor();
+    var achados = orcamentos.filter(function (o) {
       return !q || [o.codigo, o.placa, o.cliente, o.veiculo].some(function (v) { return norm(v).indexOf(q) !== -1; });
     });
+    var contagens = { "": achados.length };
+    achados.forEach(function (o) { var s = situacaoDe(o); contagens[s] = (contagens[s] || 0) + 1; });
+    filtro.contar(contagens);
+    var list = sit ? achados.filter(function (o) { return situacaoDe(o) === sit; }) : achados;
 
     body.innerHTML = list.map(function (o) {
       var sit = situacaoDe(o);
@@ -97,6 +108,7 @@
     }).join("");
 
     empty.hidden = list.length > 0;
+    empty.textContent = sit && !q ? "Nenhum orçamento com situação “" + filtro.rotulo(sit) + "”." : "Nenhum orçamento encontrado.";
     renderKpis();
   }
 
@@ -624,6 +636,7 @@
     if (fecharEAvisar) {
       var enviar = f.notificar.checked && !notificarWrap.hidden;
       search.value = "";
+      if (filtro.valor() && filtro.valor() !== situacaoDe(orc)) filtro.definir(""); // o orçamento salvo precisa aparecer na lista
       render(orc.codigo);
       modal.close();
 
