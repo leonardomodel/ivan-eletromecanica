@@ -35,10 +35,11 @@
      TODO: substituir por uma chamada à API do sistema da oficina quando existir. */
   var STEPS = ["Recebido", "Diagnóstico", "Em conserto", "Pronto"];
   // Status do painel -> etapa da barra de progresso (1 a 4)
-  var ETAPA = { recebido: 1, diagnostico: 2, conserto: 3, peca: 3, pronto: 4, entregue: 4 };
+  var ETAPA = { recebido: 1, diagnostico: 2, aprovacao: 2, conserto: 3, peca: 3, pronto: 4, entregue: 4 };
   var TEXTO_PADRAO = {
     recebido: "Veículo recebido na oficina. Em breve ele entra em diagnóstico.",
     diagnostico: "Diagnóstico em andamento. Assim que concluído, enviamos o orçamento pelo WhatsApp para aprovação.",
+    aprovacao: "Diagnóstico concluído. O orçamento foi enviado pelo WhatsApp e aguarda a sua aprovação para iniciarmos o conserto.",
     conserto: "Serviço em andamento.",
     peca: "Aguardando a chegada de peça para continuar o serviço.",
     pronto: "Serviço finalizado. Veículo pronto para retirada.",
@@ -94,7 +95,7 @@
     var badge = document.getElementById("statusBadge");
     badge.classList.toggle("badge--green", done);
     badge.classList.toggle("badge--red", o.status === "peca");
-    badge.classList.toggle("badge--warning", o.status === "diagnostico");
+    badge.classList.toggle("badge--warning", o.status === "diagnostico" || o.status === "aprovacao");
     document.getElementById("statusBadgeText").textContent = window.IvanOS.STATUS[o.status] || STEPS[etapa - 1];
 
     var items = document.querySelectorAll("#statusSteps .progress__step");
@@ -104,9 +105,15 @@
       li.classList.toggle("is-current", n === etapa && !done);
     });
 
-    document.getElementById("statusContact").href =
-      "https://wa.me/" + WHATSAPP + "?text=" +
-      encodeURIComponent("Olá! Gostaria de falar sobre a " + o.os + ".");
+    document.getElementById("statusContact").href = window.IvanWhats.link(WHATSAPP, [
+      "👋 Olá! Gostaria de falar sobre o conserto do meu veículo 🚗🔧",
+      "",
+      "📋 *OS:* " + o.os,
+      "🚘 *Veículo:* " + o.veiculo + (o.ano ? " " + o.ano : ""),
+      "📍 *Etapa atual:* " + (window.IvanOS.STATUS[o.status] || ""),
+      "",
+      "Fico no aguardo! 🙏"
+    ].join("\n"));
   }
 
   function findOrder(q) {
@@ -181,15 +188,18 @@
     }
     feedback.textContent = "";
 
-    var msg =
-      "Olá, Ivan! Gostaria de solicitar um orçamento.\n\n" +
-      "*Nome:* " + f.nome.value.trim() + "\n" +
-      "*WhatsApp:* " + f.whatsapp.value.trim() + "\n" +
-      "*Veículo:* " + f.veiculo.value.trim() + "\n" +
-      "*Serviço:* " + f.servico.value + "\n" +
-      (f.mensagem.value.trim() ? "*Problema:* " + f.mensagem.value.trim() : "");
+    var linhas = [
+      "👋 Olá, Ivan! Vim pelo site e gostaria de um *orçamento* 🔧✨",
+      "",
+      "👤 *Nome:* " + f.nome.value.trim(),
+      "📱 *WhatsApp:* " + f.whatsapp.value.trim(),
+      "🚗 *Veículo:* " + f.veiculo.value.trim(),
+      "🛠️ *Serviço:* " + f.servico.value
+    ];
+    if (f.mensagem.value.trim()) linhas.push("📝 *O que está acontecendo:* " + f.mensagem.value.trim());
+    linhas.push("", "Fico no aguardo do retorno! 🙏😊");
 
-    window.open("https://wa.me/" + WHATSAPP + "?text=" + encodeURIComponent(msg), "_blank", "noopener");
+    window.IvanWhats.open(WHATSAPP, linhas.join("\n"));
   });
 
   quoteForm.addEventListener("input", function (e) {

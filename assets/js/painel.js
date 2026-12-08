@@ -11,43 +11,27 @@
     fone: "(45) 99846-5881"
   };
 
-  var STATUS_EMOJI = { recebido: "📥", diagnostico: "🔍", conserto: "🔧", peca: "📦", pronto: "✅", entregue: "🏁" };
+  var STATUS_EMOJI = { recebido: "📥", diagnostico: "🔍", aprovacao: "🧾", conserto: "🔧", peca: "📦", pronto: "✅", entregue: "🏁" };
 
   function save() { OS.save(ordens); }
 
   var ordens = OS.load();
+  var orcamentos = OS.loadOrc();
+  // Orçamento ligado à OS (pelo campo da OS ou pelo próprio orçamento)
+  function orcDa(o) {
+    if (!o) return null;
+    return (o.orcamento && OS.find(orcamentos, "codigo", o.orcamento)) || OS.find(orcamentos, "os", o.os) || null;
+  }
   function findOrdem(code) { return ordens.filter(function (o) { return o.os === code; })[0]; }
 
-  /* ---------- Utilitários ---------- */
-  var brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+  /* ---------- Utilitários (app.js) ---------- */
+  var App = window.IvanApp;
+  var brl = App.brl, esc = App.esc, fmtDateTime = App.fmtDateTime, nowLocalISO = App.nowLocalISO, toast = App.toast;
 
-  function esc(s) {
-    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
-      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
-    });
-  }
   function norm(s) {
     return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
   }
-  function fmtDateTime(iso) {
-    if (!iso) return "";
-    var d = new Date(iso);
-    return isNaN(d) ? "" : d.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
-  }
   function veiculoCompleto(o) { return o.veiculo + (o.ano ? " " + o.ano : ""); }
-  function nowLocalISO() {
-    var d = new Date();
-    return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 19);
-  }
-
-  var toastEl = document.getElementById("toast");
-  var toastTimer;
-  function toast(msg, ms) {
-    toastEl.textContent = msg;
-    toastEl.hidden = false;
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { toastEl.hidden = true; }, ms || 3500);
-  }
 
   /* ---------- Tabela ---------- */
   var body = document.getElementById("osBody");
@@ -64,10 +48,12 @@
       return '<tr class="is-clickable' + (o.os === highlight ? " is-new" : "") + '" data-os="' + esc(o.os) + '" tabindex="0" aria-label="Abrir ' + esc(o.os) + " de " + esc(o.cliente) + '">' +
         '<td data-col="os"><span class="mono os-code">' + esc(o.os) + "</span></td>" +
         '<td data-col="cliente">' + esc(o.cliente) + "</td>" +
-        '<td data-col="veiculo">' + esc(veiculoCompleto(o)) + " · " + esc(o.placa) + "</td>" +
+        '<td data-col="veiculo">' + esc(veiculoCompleto(o)) + '<span class="mono placa">' + esc(o.placa) + "</span></td>" +
         '<td data-col="servico" class="muted">' + esc(o.servico) + "</td>" +
         '<td data-col="status"><span class="status status--' + esc(o.status) + '">' + esc(STATUS[o.status] || o.status) + "</span></td>" +
-        '<td data-col="valor" class="num mono">' + (o.valor ? esc(brl.format(o.valor)) : "A orçar") + "</td>" +
+        '<td data-col="valor" class="num mono">' + (o.valor ? '<span class="valor">' + esc(brl.format(o.valor)) + "</span>" : '<span class="valor valor--pendente">A orçar</span>') + "</td>" +
+        '<td data-col="abrir"><span class="row-open" aria-hidden="true">Abrir' +
+          '<svg class="icon" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></td>' +
         "</tr>";
     }).join("");
 
@@ -89,36 +75,6 @@
     }
   });
 
-  /* ---------- Menu lateral (tablet/celular) ---------- */
-  var sidebar = document.getElementById("sidebar");
-  var menuBtn = document.getElementById("menuToggle");
-  var backdrop = document.getElementById("sidebarBackdrop");
-
-  function setMenu(open) {
-    sidebar.classList.toggle("is-open", open);
-    backdrop.hidden = !open;
-    menuBtn.setAttribute("aria-expanded", String(open));
-    menuBtn.setAttribute("aria-label", open ? "Fechar menu" : "Abrir menu");
-  }
-  menuBtn.addEventListener("click", function () { setMenu(!sidebar.classList.contains("is-open")); });
-  backdrop.addEventListener("click", function () { setMenu(false); });
-  document.addEventListener("keydown", function (e) { if (e.key === "Escape") setMenu(false); });
-  window.addEventListener("resize", function () { if (window.innerWidth > 1024) setMenu(false); });
-
-  document.querySelectorAll("[data-soon]").forEach(function (a) {
-    a.addEventListener("click", function (e) {
-      e.preventDefault();
-      setMenu(false);
-      toast("Módulo " + a.textContent.trim() + " em desenvolvimento.");
-    });
-  });
-
-  document.getElementById("logout").addEventListener("click", function () {
-    sessionStorage.removeItem("ivan_sessao");
-    localStorage.removeItem("ivan_sessao");
-    location.href = "login.html";
-  });
-
   /* =========================================================
      Popup da OS (nova / abrir para editar)
      ========================================================= */
@@ -128,7 +84,18 @@
   var codeEl = document.getElementById("osModalCode");
   var titleEl = document.getElementById("osModalTitle");
   var metaEl = document.getElementById("osModalMeta");
-  var statusLegend = document.getElementById("statusLegend");
+  var stageGroup = document.getElementById("stageGroup");
+  var stageTrack = document.getElementById("stageTrack");
+  var stageHint = document.getElementById("stageHint");
+  var stageActions = document.getElementById("stageActions");
+  var stagePending = document.getElementById("stagePending");
+  var stagePendingText = document.getElementById("stagePendingText");
+  var stageFix = document.getElementById("stageFix");
+  var stageOrc = document.getElementById("stageOrc");
+  var stageBlock = document.getElementById("stageBlock");
+  var valorHint = document.getElementById("valorHint");
+  var orcAtual = null;          // orçamento vinculado à OS aberta
+  var etapaEscolhida = null;    // última etapa válida escolhida
   var notificarLabel = document.getElementById("notificarLabel");
   var historyGroup = document.getElementById("historyGroup");
   var historyList = document.getElementById("historyList");
@@ -137,16 +104,6 @@
   var submitText = document.getElementById("osSubmitText");
 
   var editing = null; // OS aberta para edição (null = nova)
-
-  function nextCode() {
-    var year = new Date().getFullYear();
-    var max = ordens.reduce(function (m, o) {
-      var parts = o.os.split("-");
-      return parts[1] === String(year) ? Math.max(m, parseInt(parts[2], 10) || 0) : m;
-    }, 0);
-    if (!max) max = ordens.reduce(function (m, o) { return Math.max(m, parseInt(o.os.split("-")[2], 10) || 0); }, 0);
-    return "OS-" + year + "-" + String(max + 1).padStart(4, "0");
-  }
 
   function setServico(value) {
     var sel = f.servico;
@@ -165,10 +122,13 @@
   function openNew() {
     editing = null;
     resetForm();
-    codeEl.textContent = nextCode();
+    codeEl.textContent = OS.nextOsCode(ordens);
     titleEl.textContent = "Nova ordem de serviço";
     metaEl.hidden = true;
-    statusLegend.textContent = "Etapa inicial";
+    stageGroup.hidden = true;
+    orcAtual = null;
+    f.valor.readOnly = false;
+    valorHint.hidden = true;
     notificarLabel.textContent = "Avisar o cliente pelo WhatsApp";
     f.notificar.checked = true;
     historyGroup.hidden = true;
@@ -187,7 +147,6 @@
     metaEl.textContent = "Aberta em " + (fmtDateTime(o.criadaEm) || "—") +
       (o.atualizadaEm ? " · Atualizada em " + fmtDateTime(o.atualizadaEm) : "");
     metaEl.hidden = false;
-    statusLegend.textContent = "Status da OS";
     notificarLabel.textContent = "Avisar o cliente pelo WhatsApp sobre esta atualização";
     f.notificar.checked = false;
 
@@ -204,18 +163,49 @@
     f.previsao.value = o.previsao || "";
     f.valor.value = o.valor ? o.valor.toLocaleString("pt-BR", { minimumFractionDigits: 2 }) : "";
     f.status.value = o.status;
+    etapaEscolhida = o.status;
+    stageBlock.hidden = true;
+
+    orcamentos = OS.loadOrc();
+    orcAtual = orcDa(o);
+    // Com orçamento, o valor da OS é o total do orçamento
+    f.valor.readOnly = !!orcAtual;
+    valorHint.hidden = !orcAtual;
+    if (orcAtual) {
+      f.valor.value = OS.totalOrc(orcAtual).toLocaleString("pt-BR", { minimumFractionDigits: 2 });
+      valorHint.textContent = "Valor do orçamento " + orcAtual.codigo + ". Para alterar, edite o orçamento.";
+    }
 
     renderHistory(o);
     historyGroup.hidden = false;
     pdfTools.hidden = false;
-    submitText.textContent = "Salvar alterações";
+    stageGroup.hidden = false;
+    stageFix.open = false;
+    renderStage();
     modal.showModal();
   }
 
+  // Etapas da OS + eventos do orçamento vinculado, em ordem de data
+  function historicoCompleto(o) {
+    var etapas = ((o.historico && o.historico.length) ? o.historico : [hist(o.status, o.criadaEm)])
+      .map(function (h, i) { return { tipo: "status", status: h.status, em: h.em, ordem: i }; });
+    // No mesmo instante, o evento do orçamento vem antes (ex.: aprovado e logo em seguida "Gerar OS")
+    var eventos = OS.eventosOrc(orcDa(o)).map(function (e, i) { e.ordem = -1000 + i; return e; });
+    return etapas.concat(eventos).sort(function (a, b) {
+      return String(a.em || "").localeCompare(String(b.em || "")) || a.ordem - b.ordem;
+    });
+  }
+
+  function seloHistorico(h) {
+    if (h.tipo === "orc") {
+      return '<span class="orc-status orc-status--' + esc(h.situacao) + '">' + esc(h.rotulo) + "</span>";
+    }
+    return '<span class="status status--' + esc(h.status) + '">' + esc(STATUS[h.status] || h.status) + "</span>";
+  }
+
   function renderHistory(o) {
-    var items = (o.historico && o.historico.length) ? o.historico : [hist(o.status, o.criadaEm)];
-    historyList.innerHTML = items.slice().reverse().map(function (h) {
-      return '<li><span class="status status--' + esc(h.status) + '">' + esc(STATUS[h.status] || h.status) + "</span>" +
+    historyList.innerHTML = historicoCompleto(o).reverse().map(function (h) {
+      return '<li class="' + (h.tipo === "orc" ? "is-orc is-orc--" + esc(h.situacao) : "") + '">' + seloHistorico(h) +
         '<time datetime="' + esc(h.em) + '">' + esc(fmtDateTime(h.em) || "—") + "</time></li>";
     }).join("");
   }
@@ -226,9 +216,156 @@
   });
   modal.addEventListener("click", function (e) { if (e.target === modal) modal.close(); });
 
-  // Ao trocar o status de uma OS existente, já sugere avisar o cliente
+  /* ---------- Etapa do serviço: fluxo guiado ----------
+     O operador vê onde a OS está e um botão com a próxima ação. A troca só é gravada ao salvar. */
+  var FLUXO = ["recebido", "diagnostico", "aprovacao", "conserto", "pronto", "entregue"];
+  var ROTULO_TRILHA = { aprovacao: "Aprovação" };   // nome curto na trilha
+
+  var ICON_NEXT = '<svg class="icon" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+  var ICON_PAUSE = '<svg class="icon" viewBox="0 0 24 24"><path d="M10 4H6v16h4zM18 4h-4v16h4z"/></svg>';
+  var ICON_CHECK = '<svg class="icon" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>';
+  var ICON_LOCK = '<svg class="icon" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+  var ICON_DOC = '<svg class="icon" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>';
+
+  // O que o operador deve fazer em cada etapa (considerando o orçamento)
+  function proximo(o, orc) {
+    var cod = orc ? "<strong>" + esc(orc.codigo) + "</strong>" : "";
+    var aprovado = orc && orc.situacao === "aprovado";
+    switch (o.status) {
+      case "recebido":
+        return aprovado
+          ? { hint: "O orçamento " + cod + " já foi aprovado pelo cliente. Toque em <strong>Iniciar conserto</strong>.",
+              acoes: [{ stage: "conserto", label: "Iniciar conserto" }] }
+          : { hint: "Veículo na oficina. Quando começar a análise, toque em <strong>Iniciar diagnóstico</strong>.",
+              acoes: [{ stage: "diagnostico", label: "Iniciar diagnóstico" }] };
+      case "diagnostico":
+        return orc
+          ? { hint: "O orçamento " + cod + " já foi criado. Abra o orçamento para conferir e enviar ao cliente.",
+              acoes: [{ action: "abrir-orc", label: "Abrir orçamento" }] }
+          : { hint: "Terminou o diagnóstico? Preencha o <strong>diagnóstico técnico</strong> abaixo e toque em <strong>Criar orçamento</strong> para lançar peças e mão de obra. O conserto só começa depois que o cliente aprovar.",
+              acoes: [{ action: "criar-orc", label: "Criar orçamento" }] };
+      case "aprovacao":
+        if (!orc) return { hint: "Esta OS ainda não tem orçamento. Crie o orçamento para enviar ao cliente.",
+          acoes: [{ action: "criar-orc", label: "Criar orçamento" }] };
+        if (aprovado) return { hint: "O cliente <strong>aprovou</strong> o orçamento " + cod + ". Pode iniciar o conserto.",
+          acoes: [{ stage: "conserto", label: "Iniciar conserto" }, { action: "abrir-orc", label: "Ver orçamento" }] };
+        if (orc.situacao === "recusado") return { hint: "O cliente <strong>recusou</strong> o orçamento " + cod + ". Revise o orçamento ou devolva o veículo sem fazer o serviço.",
+          acoes: [{ action: "abrir-orc", label: "Revisar orçamento" }, { stage: "entregue", label: "Devolver veículo ao cliente" }] };
+        return { hint: "Aguardando o cliente aprovar o orçamento " + cod + ". Quando ele responder, registre a aprovação no orçamento. <strong>O conserto fica bloqueado até o orçamento ser aprovado.</strong>",
+          acoes: [{ action: "abrir-orc", label: "Abrir orçamento" }, { stage: "conserto", label: "Iniciar conserto", bloqueado: true }] };
+      case "conserto":
+        return { hint: "Quando o serviço terminar, toque em <strong>Marcar como pronto</strong>. Se faltar peça, use <strong>Aguardando peça</strong>.",
+          acoes: [{ stage: "pronto", label: "Marcar como pronto" }, { stage: "peca", label: "Aguardando peça" }] };
+      case "peca":
+        return { hint: "Serviço parado esperando peça. Quando ela chegar, toque em <strong>Peça chegou</strong> para retomar o conserto.",
+          acoes: [{ stage: "conserto", label: "Peça chegou: retomar conserto" }] };
+      case "pronto":
+        return { hint: "Veículo pronto. Quando o cliente retirar, toque em <strong>Registrar entrega</strong>.",
+          acoes: [{ stage: "entregue", label: "Registrar entrega ao cliente" }] };
+      default:
+        return { hint: "Serviço concluído e veículo entregue ao cliente. Nada mais a fazer nesta OS.", acoes: [] };
+    }
+  }
+
+  function renderStage() {
+    if (!editing) return;
+    var atual = editing.status;            // etapa gravada
+    var escolhida = f.status.value;        // etapa que será gravada ao salvar
+    var pendente = escolhida !== atual;
+
+    // Trilha: "Aguardando peça" ocupa a posição de "Em conserto"
+    var pos = FLUXO.indexOf(escolhida === "peca" ? "conserto" : escolhida);
+    stageTrack.innerHTML = FLUXO.map(function (st, i) {
+      var cls = i < pos ? "is-done" : i === pos ? "is-current" : "";
+      if (i === pos && escolhida === "peca") cls += " is-paused";
+      if (i === pos && pendente) cls += " is-pending";
+      var label = i === pos && escolhida === "peca" ? STATUS.peca : (ROTULO_TRILHA[st] || STATUS[st]);
+      var mark = i < pos ? ICON_CHECK : String(i + 1);
+      return '<li class="stage-track__step ' + cls + '"' + (i === pos ? ' aria-current="step"' : "") + ">" +
+        '<span class="stage-track__dot">' + mark + '</span><span class="stage-track__label">' + esc(label) + "</span></li>";
+    }).join("");
+
+    // Orçamento vinculado
+    stageOrc.hidden = !orcAtual;
+    if (orcAtual) {
+      var sit = OS.orcVencido(orcAtual) ? "vencido" : orcAtual.situacao;
+      stageOrc.innerHTML = ICON_DOC +
+        '<span class="stage-orc__info"><span class="stage-orc__label">Orçamento</span>' +
+        '<span class="mono stage-orc__code">' + esc(orcAtual.codigo) + "</span></span>" +
+        '<span class="mono stage-orc__total">' + esc(brl.format(OS.totalOrc(orcAtual))) + "</span>" +
+        '<span class="orc-status orc-status--' + sit + '">' + (sit === "vencido" ? "Vencido" : esc(OS.ORC_STATUS[sit])) + "</span>";
+    }
+
+    // Próxima ação (baseada na etapa gravada)
+    var info = proximo(editing, orcAtual);
+    stageHint.innerHTML = info.hint;
+    stageActions.innerHTML = info.acoes.map(function (a, i) {
+      var ativo = !!a.stage && escolhida === a.stage;
+      var cls = a.bloqueado ? "btn--outline is-locked" : (i === 0 ? "btn--navy" : "btn--outline");
+      var icon = a.bloqueado ? ICON_LOCK : a.action ? ICON_DOC : a.stage === "peca" ? ICON_PAUSE : ICON_NEXT;
+      return '<button type="button" class="btn ' + cls + (ativo ? " is-selected" : "") + '"' +
+        (a.stage ? ' data-stage="' + a.stage + '" aria-pressed="' + ativo + '"' : ' data-action="' + a.action + '"') +
+        (a.bloqueado ? ' aria-disabled="true" title="Bloqueado até o orçamento ser aprovado"' : "") + ">" +
+        icon + esc(a.label) + "</button>";
+    }).join("");
+
+    // Aviso de mudança pendente
+    stagePending.hidden = !pendente;
+    if (pendente) {
+      stagePendingText.innerHTML = "A etapa vai mudar de <strong>" + esc(STATUS[atual]) + "</strong> para <strong>" +
+        esc(STATUS[escolhida]) + "</strong> quando você salvar.";
+    }
+    submitText.textContent = pendente ? "Salvar e mudar para " + STATUS[escolhida] : "Salvar alterações";
+  }
+
+  function showBlock(msg) {
+    stageBlock.textContent = msg;
+    stageBlock.hidden = false;
+    stageBlock.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
+
+  function setStage(value) {
+    var bloqueio = value !== editing.status && OS.bloqueioEtapa(editing, value, orcAtual);
+    if (bloqueio) {
+      f.status.value = etapaEscolhida;   // volta para a última etapa válida
+      renderStage();
+      showBlock(bloqueio);
+      return;
+    }
+    stageBlock.hidden = true;
+    etapaEscolhida = value;
+    f.status.value = value;
+    f.notificar.checked = value !== editing.status; // mudou a etapa: sugere avisar o cliente
+    renderStage();
+  }
+
+  // Grava os dados digitados (sem mudar a etapa) antes de ir para a tela de orçamento
+  function irParaOrcamento(action) {
+    if (!validate()) return;
+    var dados = readForm();
+    dados.status = editing.status;
+    if (orcAtual) delete dados.valor;
+    Object.keys(dados).forEach(function (k) { editing[k] = dados[k]; });
+    editing.atualizadaEm = nowLocalISO();
+    save();
+    location.href = action === "criar-orc"
+      ? "orcamentos.html?nova=" + encodeURIComponent(editing.os)
+      : "orcamentos.html?abrir=" + encodeURIComponent(orcAtual.codigo);
+  }
+
+  stageActions.addEventListener("click", function (e) {
+    var b = e.target.closest("button");
+    if (!b) return;
+    if (b.dataset.action) { irParaOrcamento(b.dataset.action); return; }
+    if (b.classList.contains("is-locked")) { showBlock(OS.bloqueioEtapa(editing, b.dataset.stage, orcAtual)); return; }
+    // Tocar de novo no botão já escolhido desfaz
+    setStage(f.status.value === b.dataset.stage ? editing.status : b.dataset.stage);
+  });
+  document.getElementById("stageUndo").addEventListener("click", function () { setStage(editing.status); });
+
+  // Correção manual pelos chips (respeita a regra do orçamento)
   form.addEventListener("change", function (e) {
-    if (editing && e.target.name === "status") f.notificar.checked = e.target.value !== editing.status;
+    if (editing && e.target.name === "status") setStage(e.target.value);
   });
 
   /* Máscaras */
@@ -299,6 +436,12 @@
     var agora = nowLocalISO();
     var ordem, criada = !editing, mudouStatus = false;
 
+    if (!criada && dados.status !== editing.status) {
+      var bloqueio = OS.bloqueioEtapa(editing, dados.status, orcAtual);
+      if (bloqueio) { showBlock(bloqueio); return; }
+    }
+    if (!criada && orcAtual) { dados.valor = OS.totalOrc(orcAtual); dados.orcamento = orcAtual.codigo; }
+
     if (criada) {
       ordem = dados;
       ordem.os = codeEl.textContent;
@@ -326,7 +469,7 @@
 
     if (f.notificar.checked) {
       var msg = criada ? msgAbertura(ordem) : msgAtualizacao(ordem, mudouStatus);
-      window.open("https://wa.me/" + foneWhats(ordem.whatsapp) + "?text=" + encodeURIComponent(msg), "_blank", "noopener");
+      window.IvanWhats.open(foneWhats(ordem.whatsapp), msg);
     }
   });
 
@@ -334,8 +477,16 @@
   function foneWhats(fone) { return "55" + String(fone || "").replace(/\D/g, ""); }
   function primeiroNome(nome) { return String(nome || "").split(" ")[0]; }
 
+  var DIVISOR = "━━━━━━━━━━━━━━━━";
+  var ASSINATURA = "*Equipe Ivan Eletromecânica* 🔧⚡";
+
+  function saudacao(o) {
+    return ["👋 Olá, *" + primeiroNome(o.cliente) + "*! Tudo bem? 😊", "Aqui é da *" + OFICINA.nome + "* 🚗"];
+  }
+
   function linhasResumo(o) {
     var l = [
+      DIVISOR,
       "📋 *OS:* " + o.os,
       "🚗 *Veículo:* " + veiculoCompleto(o),
       "🔢 *Placa:* " + o.placa,
@@ -343,50 +494,85 @@
       "📍 *Etapa atual:* " + (STATUS_EMOJI[o.status] || "") + " " + STATUS[o.status]
     ];
     if (o.previsao && o.status !== "pronto" && o.status !== "entregue") l.push("📅 *Previsão de entrega:* " + fmtDateTime(o.previsao));
-    if (o.valor) l.push("💰 *Valor estimado:* " + brl.format(o.valor));
+    if (o.valor) l.push((o.status === "aprovacao" ? "💰 *Valor do orçamento:* " : "💰 *Valor estimado:* ") + brl.format(o.valor));
+    l.push(DIVISOR);
     return l;
   }
 
-  function msgAbertura(o) {
-    return ["👋 Olá, *" + primeiroNome(o.cliente) + "*! Aqui é da *" + OFICINA.nome + "* ⚡🔧", "",
-      "✅ Sua ordem de serviço foi aberta:", ""]
-      .concat(linhasResumo(o))
-      .concat(["", "📲 Vamos te avisar a cada etapa do conserto. Você também pode acompanhar o status pelo nosso site com o número da OS ou a placa.",
-        "", "Qualquer dúvida, é só responder esta mensagem! 😉"]).join("\n");
+  function rodape() {
+    return ["", "Qualquer dúvida, é só responder esta mensagem! 😉", ASSINATURA];
   }
 
+  function msgAbertura(o) {
+    return saudacao(o)
+      .concat(["", "✅ Recebemos o seu veículo e a *ordem de serviço foi aberta*! 🙌", ""])
+      .concat(linhasResumo(o))
+      .concat(["",
+        "📲 Vamos te avisar por aqui a cada etapa do conserto.",
+        "🔎 Você também pode acompanhar pelo nosso site, com o número da OS ou a placa."])
+      .concat(rodape()).join("\n");
+  }
+
+  var NOVIDADE = {
+    aprovacao: ["🧾 Diagnóstico concluído! O *orçamento* do seu veículo está pronto e aguardando sua aprovação. 👇"],
+    recebido: ["📥 Seu veículo foi *recebido* na oficina e já está na fila de atendimento! 🚗"],
+    diagnostico: ["🔍 Seu veículo está em *diagnóstico*! 🖥️",
+      "Nosso técnico está analisando tudo com cuidado. Assim que tivermos o resultado, enviamos o orçamento para sua aprovação. 👍"],
+    conserto: ["🔧 *Conserto iniciado!* 💪", "Nossa equipe já está trabalhando no seu veículo."],
+    peca: ["📦 Estamos *aguardando a chegada de uma peça* para continuar o serviço. ⏳",
+      "Assim que ela chegar, retomamos o conserto e te avisamos por aqui! 😉"],
+    pronto: ["🎉 *Boa notícia!* Seu veículo está *pronto para retirada*! ✅🚗"],
+    entregue: ["🏁 Veículo *entregue*! Muito obrigado pela confiança 🙌💙"]
+  };
+
   function msgAtualizacao(o, mudouStatus) {
-    var abertura = {
-      diagnostico: "🔍 Seu veículo está em *diagnóstico*. Assim que tivermos o resultado, enviamos o orçamento para sua aprovação.",
-      conserto: "🔧 O conserto do seu veículo *começou*!",
-      peca: "📦 Estamos *aguardando a chegada de uma peça* para continuar o serviço.",
-      pronto: "✅ Boa notícia: seu veículo está *pronto para retirada*! 🎉",
-      entregue: "🏁 Veículo *entregue*. Obrigado pela confiança!",
-      recebido: "📥 Seu veículo foi *recebido* na oficina."
-    };
-    var l = ["👋 Olá, *" + primeiroNome(o.cliente) + "*! Aqui é da *" + OFICINA.nome + "* ⚡🔧", "",
-      mudouStatus ? abertura[o.status] : "📝 Atualizamos as informações da sua ordem de serviço.", ""]
-      .concat(linhasResumo(o));
-    if (o.laudo) l.push("", "🧰 *Diagnóstico/serviços:* " + o.laudo);
-    if (o.status === "pronto") l.push("", "🕗 Atendimento: Seg a Sex 08:00–18:00 | Sáb 08:00–12:00");
-    l.push("", "Qualquer dúvida, é só responder esta mensagem! 😉");
-    return l.join("\n");
+    var l = saudacao(o).concat([""])
+      .concat(mudouStatus ? NOVIDADE[o.status] : ["📝 Atualizamos as informações da sua ordem de serviço. Confira: 👇"])
+      .concat([""]).concat(linhasResumo(o));
+    if (o.laudo) l.push("", "🧰 *Diagnóstico e serviços:* " + o.laudo);
+    if (o.status === "pronto") l.push("", "🕗 *Horário para retirada:*", "Seg a Sex: 08:00–18:00", "Sábado: 08:00–12:00");
+    if (o.status === "entregue") l.push("", "⭐ Se puder, conte pra gente como foi o atendimento. Sua opinião ajuda muito!", "🛣️ Boa viagem e até a próxima!");
+    return l.concat(rodape()).join("\n");
+  }
+
+  function msgPdf(o) {
+    var l = ["📄 Olá, *" + primeiroNome(o.cliente) + "*! Tudo bem? 😊",
+      "Segue em anexo a *ordem de serviço* do seu veículo 🧾", "",
+      DIVISOR,
+      "📋 *OS:* " + o.os,
+      "🚗 *Veículo:* " + veiculoCompleto(o) + " (" + o.placa + ")",
+      "📍 *Etapa atual:* " + (STATUS_EMOJI[o.status] || "") + " " + STATUS[o.status]];
+    if (o.valor) l.push("💰 *Valor estimado:* " + brl.format(o.valor));
+    l.push(DIVISOR, "", "📎 No PDF estão todos os detalhes: relato, diagnóstico, histórico e valor.");
+    return l.concat(rodape()).join("\n");
   }
 
   /* =========================================================
      PDF A4 da ordem de serviço
      ========================================================= */
-  var docHost = document.getElementById("osDocHost");
-  var LOGO = "assets/img/logo-ivan-horizontal.png";
+  var LOGO = window.IvanPDF.LOGO;
 
   function docField(label, value, cls) {
     return '<div class="os-doc__field' + (cls ? " " + cls : "") + '"><span>' + esc(label) + "</span><strong>" + (value ? esc(value) : "—") + "</strong></div>";
   }
 
+  // Dados do orçamento vinculado, alinhados nas mesmas colunas do quadro Serviço
+  function linhaOrcamento(orc) {
+    if (!orc) return "";
+    var data = orc.situacao === "aprovado" ? ["Aprovado em", orc.aprovadoEm]
+      : orc.situacao === "recusado" ? ["Recusado em", orc.recusadoEm]
+      : ["Enviado em", orc.criadoEm];
+    return '<div class="os-doc__row os-doc__row--4">' +
+      docField("Orçamento", orc.codigo, "is-mono") +
+      docField("Situação do orçamento", OS.ORC_STATUS[orc.situacao] || orc.situacao) +
+      docField(data[0], fmtDateTime(data[1])) +
+      docField("Valor do orçamento", brl.format(OS.totalOrc(orc))) +
+    "</div>";
+  }
+
   function buildDoc(o) {
-    var items = (o.historico && o.historico.length) ? o.historico : [hist(o.status, o.criadaEm)];
-    var historico = items.map(function (h) {
-      return "<tr><td>" + esc(fmtDateTime(h.em) || "—") + '</td><td><span class="status status--' + esc(h.status) + '">' + esc(STATUS[h.status]) + "</span></td></tr>";
+    var historico = historicoCompleto(o).map(function (h) {
+      return "<tr><td>" + esc(fmtDateTime(h.em) || "—") + "</td><td>" + seloHistorico(h) + "</td></tr>";
     }).join("");
 
     return '<article class="os-doc">' +
@@ -411,7 +597,7 @@
           '<div class="os-doc__row os-doc__row--4">' +
             docField("Serviço principal", o.servico) + docField("Técnico responsável", o.tecnico) +
             docField("Abertura", fmtDateTime(o.criadaEm)) + docField("Previsão de entrega", fmtDateTime(o.previsao)) +
-          "</div></section>" +
+          "</div>" + linhaOrcamento(orcDa(o)) + "</section>" +
 
         '<section class="os-doc__box"><h3>Relato do cliente</h3><p>' + (o.relato ? esc(o.relato) : "—") + "</p></section>" +
         '<section class="os-doc__box"><h3>Diagnóstico técnico e serviços executados</h3><p>' + (o.laudo ? esc(o.laudo) : "—") + "</p></section>" +
@@ -432,29 +618,6 @@
     "</article>";
   }
 
-  // Carrega a biblioteca de PDF só quando necessário
-  var pdfLibPromise;
-  function loadPdfLib() {
-    if (window.html2pdf) return Promise.resolve(window.html2pdf);
-    if (pdfLibPromise) return pdfLibPromise;
-    pdfLibPromise = new Promise(function (resolve, reject) {
-      var s = document.createElement("script");
-      s.src = "https://cdn.jsdelivr.net/npm/html2pdf.js@0.14.0/dist/html2pdf.bundle.min.js";
-      s.integrity = "sha384-EaWTV/aVUkLz3tfwg3+5ycX7Q/d9ET9ruOKUgUuFIRUCfzHO1eo2J62a844iWPmY";
-      s.crossOrigin = "anonymous";
-      s.onload = function () { resolve(window.html2pdf); };
-      s.onerror = function () { pdfLibPromise = null; reject(new Error("Falha ao carregar o gerador de PDF")); };
-      document.head.appendChild(s);
-    });
-    return pdfLibPromise;
-  }
-
-  function waitImages(root) {
-    return Promise.all(Array.prototype.map.call(root.querySelectorAll("img"), function (img) {
-      return img.complete ? null : new Promise(function (r) { img.onload = img.onerror = r; });
-    }));
-  }
-
   // Dados atuais (inclui alterações ainda não salvas no formulário)
   function currentOrdem() {
     var o = Object.assign({}, editing, readForm());
@@ -466,113 +629,22 @@
 
   function pdfFileName(o) { return o.os + " - " + o.placa + ".pdf"; }
 
-  function generatePdf(o) {
-    docHost.innerHTML = buildDoc(o);
-    var el = docHost.firstElementChild;
-    // O reset do site usa img{display:block}; o html2canvas mede a linha de base do texto com uma
-    // <img> inserida direto no body e, com isso, desenhava todo o texto deslocado para baixo.
-    document.documentElement.classList.add("is-rendering-pdf");
-    return Promise.all([loadPdfLib(), waitImages(el), document.fonts ? document.fonts.ready : null])
-      .then(function (r) {
-        var html2pdf = r[0];
-        return html2pdf().set({
-          margin: 0,
-          filename: pdfFileName(o),
-          image: { type: "jpeg", quality: 0.96 },
-          html2canvas: { scale: 2, useCORS: true, backgroundColor: "#FFFFFF", scrollX: 0, scrollY: 0, windowWidth: 1200 },
-          jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
-          pagebreak: { mode: ["css", "legacy"] }
-        }).from(el).outputPdf("blob");
-      })
-      .then(function (blob) {
-        cleanup();
-        return blob;
-      }, function (err) {
-        cleanup();
-        throw err;
-      });
-    function cleanup() {
-      docHost.innerHTML = "";
-      document.documentElement.classList.remove("is-rendering-pdf");
-    }
-  }
-
-  // Alternativa: janela de impressão do navegador ("Salvar como PDF")
-  function printDoc(o) {
-    docHost.innerHTML = buildDoc(o);
-    document.body.classList.add("is-printing-doc");
-    var done = function () {
-      document.body.classList.remove("is-printing-doc");
-      docHost.innerHTML = "";
-      window.removeEventListener("afterprint", done);
-    };
-    window.addEventListener("afterprint", done);
-    waitImages(docHost).then(function () { window.print(); });
-  }
-
-  function downloadBlob(blob, name) {
-    var url = URL.createObjectURL(blob);
-    var a = document.createElement("a");
-    a.href = url; a.download = name;
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
-  }
-
-  function busy(btn, on) {
-    btn.disabled = on;
-    btn.classList.toggle("is-busy", on);
-  }
-
-  var btnDownload = document.getElementById("pdfDownload");
-  var btnSend = document.getElementById("pdfSend");
-
-  btnDownload.addEventListener("click", function () {
+  document.getElementById("pdfDownload").addEventListener("click", function () {
     if (!validate()) return;
     var o = currentOrdem();
-    busy(btnDownload, true);
-    generatePdf(o).then(function (blob) {
-      downloadBlob(blob, pdfFileName(o));
-      toast("PDF da " + o.os + " baixado.");
-    }).catch(function () {
-      toast("Não foi possível gerar o arquivo aqui. Abrindo a impressão: escolha \"Salvar como PDF\".", 6000);
-      printDoc(o);
-    }).then(function () { busy(btnDownload, false); });
+    window.IvanPDF.download(this, buildDoc(o), pdfFileName(o), "PDF da " + o.os);
   });
 
-  btnSend.addEventListener("click", function () {
+  document.getElementById("pdfSend").addEventListener("click", function () {
     if (!validate()) return;
     var o = currentOrdem();
-    var texto = "📄 Olá, " + primeiroNome(o.cliente) + "! Segue a ordem de serviço *" + o.os + "* do seu " + veiculoCompleto(o) +
-      " (placa " + o.placa + ").\n📍 Etapa atual: " + (STATUS_EMOJI[o.status] || "") + " " + STATUS[o.status] +
-      "\n\nQualquer dúvida, é só responder! 😉\n— " + OFICINA.nome;
-
-    var probe = typeof File === "function" ? new File([""], "teste.pdf", { type: "application/pdf" }) : null;
-    var canShareFiles = !!(probe && navigator.canShare && navigator.canShare({ files: [probe] }));
-
-    // Sem compartilhamento de arquivos: abre a conversa já (evita bloqueio de pop-up) e baixa o PDF para anexar
-    var win = canShareFiles ? null : window.open("about:blank", "_blank");
-    busy(btnSend, true);
-
-    generatePdf(o).then(function (blob) {
-      var file = new File([blob], pdfFileName(o), { type: "application/pdf" });
-      if (canShareFiles) {
-        return navigator.share({ files: [file], title: o.os, text: texto }).catch(function (err) {
-          if (err && err.name === "AbortError") return; // usuário cancelou
-          downloadBlob(blob, file.name);
-          window.open("https://wa.me/" + foneWhats(o.whatsapp) + "?text=" + encodeURIComponent(texto + "\n\n(PDF em anexo)"), "_blank", "noopener");
-          toast("PDF baixado. Anexe o arquivo na conversa do WhatsApp.", 6000);
-        });
-      }
-      downloadBlob(blob, file.name);
-      if (win) {
-        win.opener = null;
-        win.location.href = "https://wa.me/" + foneWhats(o.whatsapp) + "?text=" + encodeURIComponent(texto + "\n\n(PDF em anexo)");
-      }
-      toast("PDF baixado. Anexe o arquivo na conversa do WhatsApp que abriu.", 6000);
-    }).catch(function () {
-      if (win) win.close();
-      toast("Não foi possível gerar o arquivo aqui. Abrindo a impressão: escolha \"Salvar como PDF\" e envie pelo WhatsApp.", 7000);
-      printDoc(o);
-    }).then(function () { busy(btnSend, false); });
+    window.IvanPDF.send(this, buildDoc(o), pdfFileName(o), foneWhats(o.whatsapp), msgPdf(o), o.os);
   });
+
+  /* ---------- Abrir OS pelo endereço: painel.html?abrir=OS-2026-0412 ---------- */
+  var abrirOs = App.param("abrir");
+  if (abrirOs) {
+    history.replaceState(null, "", "painel.html");
+    openOs(findOrdem(abrirOs));
+  }
 })();

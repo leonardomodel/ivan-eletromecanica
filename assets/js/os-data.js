@@ -1,19 +1,31 @@
-/* Dados das ordens de serviço — compartilhado entre o painel (painel.js) e a consulta do site (main.js).
-   Protótipo sem backend: as OS ficam salvas no navegador (localStorage).
+/* Dados das ordens de serviço e dos orçamentos.
+   Compartilhado entre o painel (painel.js), a tela de orçamentos (orcamentos.js) e a consulta do site (main.js).
+   Protótipo sem backend: os dados ficam salvos no navegador (localStorage).
    TODO: trocar por chamadas à API do sistema quando existir. */
 window.IvanOS = (function () {
   "use strict";
 
-  var STORAGE_KEY = "ivan_os";
+  var OS_KEY = "ivan_os";
+  var ORC_KEY = "ivan_orc";
 
+  /* ---------- Etapas da OS ----------
+     Fluxo: Recebido → Diagnóstico → Aguardando aprovação (orçamento) → Em conserto → Pronto → Entregue.
+     "Aguardando peça" é uma pausa durante o conserto. */
   var STATUS = {
     recebido: "Recebido",
     diagnostico: "Diagnóstico",
+    aprovacao: "Aguardando aprovação",
     conserto: "Em conserto",
     peca: "Aguardando peça",
     pronto: "Pronto",
     entregue: "Entregue"
   };
+  // Etapas que só podem ser alcançadas com orçamento aprovado
+  var EXIGE_ORCAMENTO = ["conserto", "peca", "pronto"];
+  var ANTES_DA_APROVACAO = ["recebido", "diagnostico", "aprovacao"];
+
+  /* ---------- Situação do orçamento ---------- */
+  var ORC_STATUS = { aguardando: "Aguardando", aprovado: "Aprovado", recusado: "Recusado" };
 
   function hist(status, isoDate) { return { status: status, em: isoDate }; }
 
@@ -25,7 +37,7 @@ window.IvanOS = (function () {
       criadaEm: "2026-12-05T08:10:00", historico: [hist("recebido", "2026-12-05T08:10:00"), hist("diagnostico", "2026-12-05T09:20:00"), hist("conserto", "2026-12-06T08:05:00")] },
     { os: "OS-2026-0411", cliente: "Juliana Becker", whatsapp: "(45) 99876-1122", veiculo: "Chevrolet Onix", ano: "2020", placa: "RDO-4E89", km: "52.900",
       servico: "Injeção eletrônica", relato: "Motor falhando em marcha lenta e consumo alto.", laudo: "",
-      tecnico: "Ivan Oliveira", previsao: "2026-12-08T12:00", status: "diagnostico", valor: 420,
+      tecnico: "Ivan Oliveira", previsao: "2026-12-08T12:00", status: "diagnostico", valor: 0,
       criadaEm: "2026-12-05T14:30:00", historico: [hist("recebido", "2026-12-05T14:30:00"), hist("diagnostico", "2026-12-06T10:00:00")] },
     { os: "OS-2026-0410", cliente: "Roberto Schneider", whatsapp: "(45) 99934-7788", veiculo: "Fiat Strada", ano: "2018", placa: "BXY-9A12", km: "121.450",
       servico: "Freios e suspensão", relato: "Barulho ao frear e carro puxando para a direita.",
@@ -36,17 +48,105 @@ window.IvanOS = (function () {
       servico: "Carga e partida", relato: "Motor de partida não aciona em alguns momentos.",
       laudo: "Motor de partida com escovas gastas. Aguardando chegada do kit de reparo.",
       tecnico: "Ivan Oliveira", previsao: "2026-12-07T11:00", status: "peca", valor: 680,
-      criadaEm: "2026-12-03T10:00:00", historico: [hist("recebido", "2026-12-03T10:00:00"), hist("diagnostico", "2026-12-03T11:30:00"), hist("peca", "2026-12-04T09:00:00")] }
+      criadaEm: "2026-12-03T10:00:00", historico: [hist("recebido", "2026-12-03T10:00:00"), hist("diagnostico", "2026-12-03T11:30:00"), hist("peca", "2026-12-04T09:00:00")] },
+    { os: "OS-2026-0408", cliente: "Ana Paula Lima", whatsapp: "(45) 99821-4433", veiculo: "Hyundai HB20", ano: "2019", placa: "ABC-8F40", km: "96.700",
+      servico: "Motor e transmissão", relato: "Barulho na correia e temperatura subindo no trânsito.",
+      laudo: "Correia dentada no fim da vida útil e bomba d'água com folga. Orçamento ORC-0197 aprovado.",
+      tecnico: "Ivan Oliveira", previsao: "2026-12-09T17:00", status: "conserto", valor: 1180, orcamento: "ORC-0197",
+      criadaEm: "2026-12-02T09:00:00", historico: [hist("recebido", "2026-12-02T09:00:00"), hist("diagnostico", "2026-12-02T10:30:00"), hist("aprovacao", "2026-12-02T15:00:00"), hist("conserto", "2026-12-05T08:30:00")] }
   ];
 
-  function load() {
-    try {
-      var saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-      if (Array.isArray(saved) && saved.length) return saved;
-    } catch (e) { /* ignora dados corrompidos */ }
-    return JSON.parse(JSON.stringify(EXEMPLOS));
-  }
-  function save(list) { localStorage.setItem(STORAGE_KEY, JSON.stringify(list)); }
+  function item(tipo, descricao, qtd, valor) { return { tipo: tipo, descricao: descricao, qtd: qtd, valor: valor }; }
 
-  return { STATUS: STATUS, hist: hist, load: load, save: save };
+  var ORC_EXEMPLOS = [
+    { codigo: "ORC-0198", cliente: "Paulo Henrique", whatsapp: "(45) 99955-2101", veiculo: "Ford Ka", ano: "2016", placa: "MCR-2B19",
+      servico: "Carga e partida", validade: "2026-12-13", situacao: "aguardando", os: null, criadoEm: "2026-12-06T10:20:00",
+      obs: "Cliente relata dificuldade na partida pela manhã.",
+      itens: [item("peca", "Bateria 60Ah", 1, 420), item("servico", "Teste de alternador", 1, 120)] },
+    { codigo: "ORC-0197", cliente: "Ana Paula Lima", whatsapp: "(45) 99821-4433", veiculo: "Hyundai HB20", ano: "2019", placa: "ABC-8F40",
+      servico: "Motor e transmissão", validade: "2026-12-12", situacao: "aprovado", os: "OS-2026-0408", criadoEm: "2026-12-02T14:40:00", aprovadoEm: "2026-12-04T18:10:00",
+      obs: "",
+      itens: [item("peca", "Kit correia dentada", 1, 520), item("peca", "Bomba d'água", 1, 340), item("servico", "Instalação", 1, 320)] },
+    { codigo: "ORC-0196", cliente: "Eduardo Klein", whatsapp: "(45) 99877-6540", veiculo: "Toyota Hilux", ano: "2021", placa: "KLM-5D11",
+      servico: "Injeção eletrônica", validade: "2026-12-11", situacao: "aguardando", os: null, criadoEm: "2026-12-04T16:00:00",
+      obs: "Pedido feito pelo site.",
+      itens: [item("servico", "Limpeza de bicos", 1, 450), item("servico", "Scanner injeção", 1, 240)] }
+  ];
+
+  /* ---------- Leitura e gravação ----------
+     Exemplos que ainda não existem no navegador são acrescentados, para a demonstração ficar completa. */
+  function loadKey(key, exemplos, idField) {
+    var saved = null;
+    try { saved = JSON.parse(localStorage.getItem(key)); } catch (e) { /* ignora dados corrompidos */ }
+    if (!Array.isArray(saved)) saved = [];
+    var existentes = {};
+    saved.forEach(function (x) { existentes[x[idField]] = true; });
+    exemplos.forEach(function (x) { if (!existentes[x[idField]]) saved.push(JSON.parse(JSON.stringify(x))); });
+    return saved.sort(function (a, b) { return String(b[idField]).localeCompare(String(a[idField])); });
+  }
+
+  function load() { return loadKey(OS_KEY, EXEMPLOS, "os"); }
+  function save(list) { localStorage.setItem(OS_KEY, JSON.stringify(list)); }
+  function loadOrc() { return loadKey(ORC_KEY, ORC_EXEMPLOS, "codigo"); }
+  function saveOrc(list) { localStorage.setItem(ORC_KEY, JSON.stringify(list)); }
+
+  function find(list, field, value) { return list.filter(function (x) { return x[field] === value; })[0]; }
+
+  /* ---------- Códigos ---------- */
+  function nextOsCode(list) {
+    var year = new Date().getFullYear();
+    var max = list.reduce(function (m, o) {
+      var parts = String(o.os).split("-");
+      return parts[1] === String(year) ? Math.max(m, parseInt(parts[2], 10) || 0) : m;
+    }, 0);
+    if (!max) max = list.reduce(function (m, o) { return Math.max(m, parseInt(String(o.os).split("-")[2], 10) || 0); }, 0);
+    return "OS-" + year + "-" + String(max + 1).padStart(4, "0");
+  }
+  function nextOrcCode(list) {
+    var max = list.reduce(function (m, o) { return Math.max(m, parseInt(String(o.codigo).split("-")[1], 10) || 0); }, 0);
+    return "ORC-" + String(max + 1).padStart(4, "0");
+  }
+
+  /* ---------- Orçamento ---------- */
+  function totalOrc(orc) {
+    return (orc.itens || []).reduce(function (t, i) { return t + (Number(i.qtd) || 0) * (Number(i.valor) || 0); }, 0);
+  }
+  // "Aguardando" com validade vencida
+  function orcVencido(orc) {
+    if (orc.situacao !== "aguardando" || !orc.validade) return false;
+    var hoje = new Date(); hoje.setHours(0, 0, 0, 0);
+    return new Date(orc.validade + "T23:59:59") < hoje;
+  }
+
+  /* Eventos do orçamento para o histórico da OS: criado, aprovado, recusado, reaberto.
+     Orçamentos antigos (sem histórico gravado) têm os eventos montados a partir das datas. */
+  function eventosOrc(orc) {
+    if (!orc) return [];
+    var hist = orc.historico && orc.historico.length ? orc.historico : [{ situacao: "aguardando", em: orc.criadoEm }]
+      .concat(orc.aprovadoEm ? [{ situacao: "aprovado", em: orc.aprovadoEm }] : [])
+      .concat(orc.recusadoEm ? [{ situacao: "recusado", em: orc.recusadoEm }] : []);
+    return hist.filter(function (h) { return h.em; }).map(function (h, i) {
+      var rotulo = h.situacao === "aprovado" ? "Orçamento aprovado"
+        : h.situacao === "recusado" ? "Orçamento recusado"
+        : i === 0 ? "Orçamento criado" : "Orçamento reaberto";
+      return { tipo: "orc", codigo: orc.codigo, situacao: h.situacao, rotulo: rotulo, em: h.em };
+    });
+  }
+
+  /* Regra: a OS só passa para conserto (e etapas seguintes) com o orçamento aprovado.
+     Retorna null se pode, ou a mensagem explicando o que falta. */
+  function bloqueioEtapa(os, novaEtapa, orc) {
+    if (EXIGE_ORCAMENTO.indexOf(novaEtapa) === -1) return null;
+    if (ANTES_DA_APROVACAO.indexOf(os.status) === -1) return null; // já passou da aprovação
+    if (!orc) return "Para iniciar o conserto, crie o orçamento e aguarde a aprovação do cliente.";
+    if (orc.situacao !== "aprovado") return "O orçamento " + orc.codigo + " ainda não foi aprovado. Libere o orçamento para iniciar o conserto.";
+    return null;
+  }
+
+  return {
+    STATUS: STATUS, ORC_STATUS: ORC_STATUS, hist: hist,
+    load: load, save: save, loadOrc: loadOrc, saveOrc: saveOrc, find: find,
+    nextOsCode: nextOsCode, nextOrcCode: nextOrcCode,
+    totalOrc: totalOrc, orcVencido: orcVencido, bloqueioEtapa: bloqueioEtapa, eventosOrc: eventosOrc
+  };
 })();

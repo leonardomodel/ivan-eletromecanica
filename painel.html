@@ -41,7 +41,7 @@
           <svg class="icon" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/></svg>
           Ordens de Serviço
         </a>
-        <a href="#" class="sidebar__link" data-soon>
+        <a href="orcamentos.html" class="sidebar__link">
           <svg class="icon" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 11v6M14.5 12.5c-.5-.8-1.4-1-2.5-1s-2 .6-2 1.5 1 1.3 2 1.5 2 .6 2 1.5-1 1.5-2 1.5-2-.2-2.5-1"/></svg>
           Orçamentos
         </a>
@@ -130,6 +130,11 @@
         </section>
 
         <!-- Lista de OS -->
+        <p class="table-hint">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M9 9l5 12 1.8-5.2L21 14z"/><path d="M7.2 2.2 8 5.1M5.1 8 2.2 7.2M14 4.1 12 6.2M6.2 12l-2.1 2"/></svg>
+          <span>Use o botão <strong>Abrir</strong> (ou clique na linha) para mudar a etapa, corrigir dados ou gerar o PDF da ordem de serviço.</span>
+        </p>
+
         <section class="table-card" aria-label="Ordens de serviço">
           <table class="os-table">
             <thead>
@@ -140,6 +145,7 @@
                 <th scope="col">Serviço principal</th>
                 <th scope="col">Status</th>
                 <th scope="col" class="num">Valor</th>
+                <th scope="col"><span class="sr-only">Ações</span></th>
               </tr>
             </thead>
             <tbody id="osBody"></tbody>
@@ -165,17 +171,37 @@
       </header>
 
       <div class="modal__body">
-        <!-- Status: troca rápida -->
-        <fieldset class="form-group">
-          <legend id="statusLegend">Etapa inicial</legend>
-          <div class="status-picker" role="radiogroup" aria-labelledby="statusLegend">
-            <label><input type="radio" name="status" value="recebido" checked /><span class="status-chip status-chip--recebido">Recebido</span></label>
-            <label><input type="radio" name="status" value="diagnostico" /><span class="status-chip status-chip--diagnostico">Diagnóstico</span></label>
-            <label><input type="radio" name="status" value="conserto" /><span class="status-chip status-chip--conserto">Em conserto</span></label>
-            <label><input type="radio" name="status" value="peca" /><span class="status-chip status-chip--peca">Aguardando peça</span></label>
-            <label><input type="radio" name="status" value="pronto" /><span class="status-chip status-chip--pronto">Pronto</span></label>
-            <label><input type="radio" name="status" value="entregue" /><span class="status-chip status-chip--entregue">Entregue</span></label>
+        <!-- Etapa do serviço: fluxo guiado (só ao abrir uma OS existente) -->
+        <fieldset class="form-group stage" id="stageGroup" hidden>
+          <legend id="statusLegend">Etapa do serviço</legend>
+
+          <ol class="stage-track" id="stageTrack" aria-label="Andamento da OS"></ol>
+
+          <div class="stage-panel">
+            <div class="stage-orc" id="stageOrc" hidden></div>
+            <p class="stage-panel__hint" id="stageHint"></p>
+            <div class="stage-panel__actions" id="stageActions"></div>
+            <p class="stage-block" id="stageBlock" role="alert" hidden></p>
           </div>
+
+          <p class="stage-pending" id="stagePending" role="status" hidden>
+            <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg>
+            <span id="stagePendingText"></span>
+            <button type="button" class="stage-pending__undo" id="stageUndo">Desfazer</button>
+          </p>
+
+          <details class="stage-fix" id="stageFix">
+            <summary>Marcou errado? Corrigir etapa manualmente</summary>
+            <div class="status-picker" role="radiogroup" aria-label="Escolher etapa">
+              <label><input type="radio" name="status" value="recebido" checked /><span class="status-chip status-chip--recebido">Recebido</span></label>
+              <label><input type="radio" name="status" value="diagnostico" /><span class="status-chip status-chip--diagnostico">Diagnóstico</span></label>
+              <label><input type="radio" name="status" value="aprovacao" /><span class="status-chip status-chip--aprovacao">Aguardando aprovação</span></label>
+              <label><input type="radio" name="status" value="conserto" /><span class="status-chip status-chip--conserto">Em conserto</span></label>
+              <label><input type="radio" name="status" value="peca" /><span class="status-chip status-chip--peca">Aguardando peça</span></label>
+              <label><input type="radio" name="status" value="pronto" /><span class="status-chip status-chip--pronto">Pronto</span></label>
+              <label><input type="radio" name="status" value="entregue" /><span class="status-chip status-chip--entregue">Entregue</span></label>
+            </div>
+          </details>
         </fieldset>
 
         <fieldset class="form-group">
@@ -261,6 +287,7 @@
                 <span>R$</span>
                 <input type="text" id="fValor" name="valor" class="input mono" placeholder="0,00" inputmode="numeric" />
               </div>
+              <small class="field-hint" id="valorHint" hidden></small>
             </div>
             <label class="checkbox field--full">
               <input type="checkbox" name="notificar" checked />
@@ -307,7 +334,10 @@
   <!-- Aviso rápido -->
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
+  <script src="assets/js/whatsapp.js"></script>
   <script src="assets/js/os-data.js"></script>
+  <script src="assets/js/app.js"></script>
+  <script src="assets/js/pdf.js"></script>
   <script src="assets/js/painel.js"></script>
 </body>
 </html>
