@@ -7,6 +7,7 @@
 
   var clientes = OS.loadCli();
   var ordens = OS.load();
+  var veiculosCad = OS.loadVei();   // cadastro de veículos (tela Veículos)
   function saveClientes() { OS.saveCli(clientes); }
   function findCli(id) { return OS.find(clientes, "id", id); }
 
@@ -39,8 +40,8 @@
 
   // Dados derivados das OS (última OS e veículos)
   function resumo(c) {
-    var os = OS.ordensDoCliente(c, ordens);
-    return { ultima: os[0] || null, veiculos: OS.veiculosDoCliente(c, ordens) };
+    var os = OS.ordensDoCliente(c, ordens, veiculosCad);
+    return { ultima: os[0] || null, veiculos: OS.veiculosDoCliente(c, veiculosCad) };
   }
 
   function render(highlight) {
@@ -56,7 +57,7 @@
       })
       // Quem teve OS mais recente primeiro
       .sort(function (a, b) {
-        var da = a.r.ultima ? a.r.ultima.criadaEm : "", db = b.r.ultima ? b.r.ultima.criadaEm : "";
+        var da = a.r.ultima ? a.r.ultima.os : "", db = b.r.ultima ? b.r.ultima.os : "";
         return String(db).localeCompare(String(da)) || a.c.nome.localeCompare(b.c.nome);
       });
 
@@ -116,7 +117,6 @@
   var submitText = document.getElementById("cliSubmitText");
 
   var editing = null;   // cliente aberto (null = novo)
-  var veiculos = [];
 
   var ICON_TRASH = '<svg class="icon" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
   var ICON_NEXT = '<svg class="icon" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>';
@@ -136,8 +136,7 @@
     titleEl.textContent = "Novo cliente";
     metaEl.hidden = true;
     f.cidade.value = "Marechal Cândido Rondon";
-    veiculos = [{ veiculo: "", placa: "", ano: "" }];
-    renderVeiculos();
+    renderVeiculos(null);
     osGroup.hidden = true;
     tools.hidden = true;
     submitText.textContent = "Cadastrar cliente";
@@ -151,9 +150,10 @@
     editing = c;
     resetForm();
     ordens = OS.load();
+    veiculosCad = OS.loadVei();
     codeEl.textContent = c.id;
     titleEl.textContent = c.nome;
-    var os = OS.ordensDoCliente(c, ordens);
+    var os = OS.ordensDoCliente(c, ordens, veiculosCad);
     metaEl.textContent = "Cliente desde " + (App.fmtDate(c.criadoEm) || "—") +
       " · " + (os.length === 1 ? "1 ordem de serviço" : os.length + " ordens de serviço");
     metaEl.hidden = false;
@@ -168,9 +168,7 @@
     f.inadimplenciaObs.value = c.inadimplenciaObs || "";
     f.obs.value = c.obs || "";
 
-    // Veículos cadastrados + os que aparecem nas OS do cliente
-    veiculos = JSON.parse(JSON.stringify(OS.veiculosDoCliente(c, ordens)));
-    renderVeiculos();
+    renderVeiculos(c);
     renderOs(os);
 
     tools.hidden = false;
@@ -204,46 +202,33 @@
     if (f.inadimplente.checked) f.inadimplenciaObs.focus();
   });
 
-  /* ---------- Veículos ---------- */
-  function renderVeiculos() {
-    if (!veiculos.length) {
-      veiculosEl.innerHTML = '<p class="orc-items__empty">Nenhum veículo cadastrado.</p>';
+  /* ---------- Veículos ----------
+     Os veículos ficam na tela Veículos (com o histórico de manutenção). Aqui aparece o resumo de cada um. */
+  function renderVeiculos(c) {
+    var lista = c ? OS.veiculosDoCliente(c, veiculosCad) : [];
+    if (!lista.length) {
+      veiculosEl.innerHTML = '<p class="orc-items__empty">' + (c ? "Nenhum veículo cadastrado para este cliente." :
+        "Salve o cliente e cadastre os veículos dele pelo botão abaixo.") + "</p>";
       return;
     }
-    veiculosEl.innerHTML = '<div class="cli-veiculo cli-veiculo--head" aria-hidden="true"><span>Marca e modelo</span><span>Placa</span><span>Ano</span><span></span></div>' +
-      veiculos.map(function (v, i) {
-        return '<div class="cli-veiculo" data-i="' + i + '">' +
-          '<input type="text" class="input" data-f="veiculo" value="' + esc(v.veiculo) + '" placeholder="Ex.: VW Gol 1.6" aria-label="Marca e modelo do veículo ' + (i + 1) + '" />' +
-          '<input type="text" class="input mono" data-f="placa" value="' + esc(v.placa) + '" placeholder="ABC-1D23" maxlength="8" autocapitalize="characters" aria-label="Placa do veículo ' + (i + 1) + '" />' +
-          '<input type="text" class="input" data-f="ano" value="' + esc(v.ano) + '" placeholder="2019" inputmode="numeric" maxlength="4" aria-label="Ano do veículo ' + (i + 1) + '" />' +
-          '<button type="button" class="orc-item__remove" data-remove aria-label="Remover veículo ' + (i + 1) + '" title="Remover veículo">' + ICON_TRASH + "</button>" +
-          "</div>";
-      }).join("");
+    veiculosEl.innerHTML = '<ul class="cli-os cli-vei">' + lista.map(function (v) {
+      var hist = OS.ordensDoVeiculo(v, ordens);
+      var km = OS.kmAtual(v, ordens);
+      return '<li><a class="cli-vei__item" href="veiculos.html?abrir=' + encodeURIComponent(v.id) + '">' +
+        '<span class="mono cli-vei__placa">' + esc(v.placa) + "</span>" +
+        '<span class="cli-vei__modelo">' + esc(v.veiculo || "—") + (v.ano ? " " + esc(v.ano) : "") +
+          (km ? ' <span class="mono">' + esc(OS.fmtKm(km)) + " km</span>" : "") + "</span>" +
+        '<span class="cli-vei__servicos">' + (hist.length === 1 ? "1 serviço" : hist.length ? hist.length + " serviços" : "Sem serviços") + "</span>" +
+        (OS.revisaoProxima(v, ordens) ? '<span class="vei-badge">Revisão próxima</span>' : "<span></span>") +
+        '<span class="row-open">Ver histórico' + ICON_NEXT + "</span>" +
+        "</a></li>";
+    }).join("") + "</ul>";
   }
 
-  veiculosEl.addEventListener("input", function (e) {
-    var row = e.target.closest(".cli-veiculo[data-i]");
-    if (!row) return;
-    var v = veiculos[row.dataset.i], campo = e.target.dataset.f;
-    if (campo === "placa") {
-      var p = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 7);
-      e.target.value = p.length > 3 ? p.slice(0, 3) + "-" + p.slice(3) : p;
-    } else if (campo === "ano") {
-      e.target.value = e.target.value.replace(/[^0-9]/g, "").slice(0, 4);
-    }
-    v[campo] = e.target.value;
-    e.target.classList.remove("is-invalid");
-  });
-  veiculosEl.addEventListener("click", function (e) {
-    var b = e.target.closest("[data-remove]");
-    if (!b) return;
-    veiculos.splice(Number(b.closest(".cli-veiculo").dataset.i), 1);
-    renderVeiculos();
-  });
+  // Cadastrar veículo: grava o cliente e abre a tela Veículos já com o proprietário preenchido
   document.getElementById("addVeiculo").addEventListener("click", function () {
-    veiculos.push({ veiculo: "", placa: "", ano: "" });
-    renderVeiculos();
-    veiculosEl.querySelector(".cli-veiculo:last-child [data-f=veiculo]").focus();
+    var r = salvar();
+    if (r) location.href = "veiculos.html?novo=" + encodeURIComponent(r.cliente.id);
   });
 
   /* ---------- Ordens de serviço do cliente ---------- */
@@ -288,11 +273,6 @@
   });
 
   /* ---------- Salvar ---------- */
-  function veiculosLimpos() {
-    return veiculos.filter(function (v) { return String(v.veiculo).trim() || String(v.placa).trim(); })
-      .map(function (v) { return { veiculo: String(v.veiculo).trim(), placa: v.placa, ano: v.ano || "" }; });
-  }
-
   function validate() {
     var invalid = [];
     if (!f.nome.value.trim()) invalid.push(f.nome);
@@ -302,24 +282,13 @@
     if (f.email.value && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email.value.trim())) invalid.push(f.email);
     [f.nome, f.whatsapp, f.doc, f.email].forEach(function (el) { el.classList.toggle("is-invalid", invalid.indexOf(el) !== -1); });
 
-    var placasInvalidas = [];
-    veiculosEl.querySelectorAll(".cli-veiculo[data-i]").forEach(function (row) {
-      var v = veiculos[row.dataset.i];
-      if (!String(v.veiculo).trim() && !String(v.placa).trim()) return; // linha vazia é ignorada
-      var p = row.querySelector("[data-f=placa]");
-      var ok = OS.normPlaca(v.placa).length === 7;
-      p.classList.toggle("is-invalid", !ok);
-      if (!ok) placasInvalidas.push(p);
-    });
-
     // Não deixa cadastrar o mesmo cliente duas vezes (mesmo nome ou WhatsApp)
     var duplicado = OS.clienteDe({ cliente: f.nome.value, whatsapp: f.whatsapp.value }, clientes.filter(function (c) { return c !== editing; }));
 
-    if (invalid.length || placasInvalidas.length || duplicado) {
+    if (invalid.length || duplicado) {
       feedback.textContent = invalid.length ? "Confira os campos destacados: nome, WhatsApp, CPF (11 dígitos) ou CNPJ (14 dígitos) e e-mail."
-        : placasInvalidas.length ? "Confira a placa dos veículos (7 caracteres) ou remova a linha."
         : "Já existe um cliente com esse nome ou WhatsApp: " + duplicado.nome + " (" + duplicado.id + ").";
-      (invalid[0] || placasInvalidas[0] || f.nome).focus();
+      (invalid[0] || f.nome).focus();
       return false;
     }
     feedback.textContent = "";
@@ -332,8 +301,7 @@
     var dados = {
       nome: f.nome.value.trim(), doc: f.doc.value, whatsapp: f.whatsapp.value.trim(), email: f.email.value.trim(),
       cidade: f.cidade.value.trim(), tipo: f.tipo.value, obs: f.obs.value.trim(),
-      inadimplente: f.inadimplente.checked, inadimplenciaObs: f.inadimplente.checked ? f.inadimplenciaObs.value.trim() : "",
-      veiculos: veiculosLimpos()
+      inadimplente: f.inadimplente.checked, inadimplenciaObs: f.inadimplente.checked ? f.inadimplenciaObs.value.trim() : ""
     };
     var criado = !editing, c;
     var mudouSituacao = !criado && !!editing.inadimplente !== dados.inadimplente;

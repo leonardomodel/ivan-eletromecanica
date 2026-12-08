@@ -8,6 +8,7 @@ window.IvanOS = (function () {
   var OS_KEY = "ivan_os";
   var ORC_KEY = "ivan_orc";
   var CLI_KEY = "ivan_cli";
+  var VEI_KEY = "ivan_vei";
 
   /* ---------- Etapas da OS ----------
      Fluxo: Recebido → Diagnóstico → Aguardando aprovação (orçamento) → Em conserto → Pronto → Entregue.
@@ -31,16 +32,16 @@ window.IvanOS = (function () {
   function hist(status, isoDate) { return { status: status, em: isoDate }; }
 
   var EXEMPLOS = [
-    { os: "OS-2026-0412", cliente: "Marcos Ferreira", whatsapp: "(45) 99912-3456", veiculo: "VW Gol 1.6", ano: "2019", placa: "ABC-1D23", km: "84.310",
+    { os: "OS-2026-0412", cliente: "Marcos Ferreira", whatsapp: "(45) 99912-3456", veiculo: "VW Gol MSI", ano: "2019", placa: "ABC-1D23", km: "84.200",
       servico: "Carga e partida", relato: "Bateria descarregando durante a noite e luz da bateria acesa no painel.",
       laudo: "Alternador sem carga (12,1 V com motor ligado). Substituição do alternador e revisão do chicote em andamento.",
       tecnico: "Ivan Oliveira", previsao: "2026-12-07T17:30", status: "conserto", valor: 890,
       criadaEm: "2026-12-05T08:10:00", historico: [hist("recebido", "2026-12-05T08:10:00"), hist("diagnostico", "2026-12-05T09:20:00"), hist("conserto", "2026-12-06T08:05:00")] },
-    { os: "OS-2026-0411", cliente: "Juliana Becker", whatsapp: "(45) 99876-1122", veiculo: "Chevrolet Onix", ano: "2020", placa: "RDO-4E89", km: "52.900",
+    { os: "OS-2026-0411", cliente: "Juliana Becker", whatsapp: "(45) 99876-1122", veiculo: "Chevrolet Onix LT", ano: "2021", placa: "RDO-4E89", km: "51.900",
       servico: "Injeção eletrônica", relato: "Motor falhando em marcha lenta e consumo alto.", laudo: "",
       tecnico: "Ivan Oliveira", previsao: "2026-12-08T12:00", status: "diagnostico", valor: 0,
       criadaEm: "2026-12-05T14:30:00", historico: [hist("recebido", "2026-12-05T14:30:00"), hist("diagnostico", "2026-12-06T10:00:00")] },
-    { os: "OS-2026-0410", cliente: "Roberto Schneider", whatsapp: "(45) 99934-7788", veiculo: "Fiat Strada", ano: "2018", placa: "BXY-9A12", km: "121.450",
+    { os: "OS-2026-0410", cliente: "Roberto Schneider", whatsapp: "(45) 99934-7788", veiculo: "Fiat Strada Freedom", ano: "2022", placa: "BXY-9A12", km: "63.450",
       servico: "Freios e suspensão", relato: "Barulho ao frear e carro puxando para a direita.",
       laudo: "Substituídas pastilhas e discos dianteiros, fluido de freio e bandeja direita. Alinhamento conferido.",
       tecnico: "Ivan Oliveira", previsao: "2026-12-06T16:00", status: "pronto", valor: 1340,
@@ -76,23 +77,39 @@ window.IvanOS = (function () {
 
   /* ---------- Clientes ----------
      tipo: "particular" ou "empresa" (frotista / empresa).
-     inadimplente: true bloqueia a abertura de novas OS (orçamentos continuam liberados). */
-  function veic(veiculo, placa, ano) { return { veiculo: veiculo, placa: placa, ano: ano }; }
-
+     inadimplente: true bloqueia a abertura de novas OS (orçamentos continuam liberados).
+     Os veículos ficam no cadastro de veículos (clienteId = dono). */
   var CLI_EXEMPLOS = [
     { id: "CLI-0342", nome: "Marcos Ferreira", doc: "084.312.459-10", whatsapp: "(45) 99912-3344", email: "", cidade: "Marechal Cândido Rondon",
-      tipo: "particular", inadimplente: false, inadimplenciaObs: "", obs: "", criadoEm: "2025-03-12T10:00:00",
-      veiculos: [veic("VW Gol 1.6", "ABC-1D23", "2019"), veic("Fiat Uno Way", "MCR-4F18", "2014")] },
+      tipo: "particular", inadimplente: false, inadimplenciaObs: "", obs: "", criadoEm: "2025-03-12T10:00:00" },
     { id: "CLI-0341", nome: "Juliana Becker", doc: "091.884.129-55", whatsapp: "(45) 99877-1120", email: "", cidade: "Marechal Cândido Rondon",
-      tipo: "particular", inadimplente: false, inadimplenciaObs: "", obs: "Prefere contato pelo WhatsApp.", criadoEm: "2026-12-05T14:30:00",
-      veiculos: [veic("Chevrolet Onix", "RDO-4E89", "2020")] },
+      tipo: "particular", inadimplente: false, inadimplenciaObs: "", obs: "Prefere contato pelo WhatsApp.", criadoEm: "2026-12-05T14:30:00" },
     { id: "CLI-0340", nome: "Transportadora Oeste Ltda", doc: "18.432.110/0001-22", whatsapp: "(45) 99940-8800", email: "frota@transoeste.com.br", cidade: "Nova Santa Rosa",
-      tipo: "empresa", inadimplente: false, inadimplenciaObs: "", obs: "Contrato mensal de manutenção da frota.", criadoEm: "2024-08-20T09:00:00",
-      veiculos: [veic("VW Saveiro", "MCR-7C31", "2017"), veic("VW Delivery 9.170", "MCR-1A22", "2019"), veic("VW Delivery 11.180", "MCR-3B45", "2020"),
-        veic("Fiat Strada", "MCR-5C67", "2021"), veic("Fiat Fiorino", "MCR-8D90", "2018"), veic("Mercedes-Benz Accelo 815", "MCR-2E13", "2016")] },
+      tipo: "empresa", inadimplente: false, inadimplenciaObs: "", obs: "Contrato mensal de manutenção da frota.", criadoEm: "2024-08-20T09:00:00" },
     { id: "CLI-0339", nome: "Roberto Schneider", doc: "102.553.879-04", whatsapp: "(45) 99934-7788", email: "", cidade: "Marechal Cândido Rondon",
-      tipo: "particular", inadimplente: true, inadimplenciaObs: "OS-2026-0371 com R$ 980,00 em aberto desde 10/11/2026.", obs: "", criadoEm: "2025-06-02T16:00:00",
-      veiculos: [veic("Fiat Strada", "BXY-9A12", "2018")] }
+      tipo: "particular", inadimplente: true, inadimplenciaObs: "OS-2026-0371 com R$ 980,00 em aberto desde 10/11/2026.", obs: "", criadoEm: "2025-06-02T16:00:00" },
+    { id: "CLI-0338", nome: "Ana Paula Lima", doc: "073.118.229-41", whatsapp: "(45) 99821-4433", email: "", cidade: "Marechal Cândido Rondon",
+      tipo: "particular", inadimplente: false, inadimplenciaObs: "", obs: "", criadoEm: "2025-11-02T11:00:00" }
+  ];
+
+  /* ---------- Veículos ----------
+     km: quilometragem atual (atualizada pelas OS). revisao: próxima revisão (data e/ou km), usada nos lembretes. */
+  function vei(id, placa, veiculo, ano, motor, km, clienteId, revisao) {
+    return { id: id, placa: placa, veiculo: veiculo, ano: ano, motor: motor, km: km, clienteId: clienteId,
+      revisao: revisao || { data: "", km: "" }, obs: "", criadoEm: "2025-01-10T08:00:00" };
+  }
+  var VEI_EXEMPLOS = [
+    vei("VEI-0418", "ABC-1D23", "VW Gol MSI", "2019", "1.6 Flex", "84.200", "CLI-0342", { data: "2026-12-20", km: "90.000" }),
+    vei("VEI-0417", "RDO-4E89", "Chevrolet Onix LT", "2021", "1.0 Turbo", "51.900", "CLI-0341", { data: "2027-05-10", km: "60.000" }),
+    vei("VEI-0416", "BXY-9A12", "Fiat Strada Freedom", "2022", "1.3 Firefly", "63.450", "CLI-0339", { data: "2027-02-01", km: "70.000" }),
+    vei("VEI-0415", "MCR-4F18", "Fiat Uno Way", "2014", "1.0 Fire Flex", "132.800", "CLI-0342", { data: "2026-12-28", km: "" }),
+    vei("VEI-0414", "MCR-7C31", "VW Saveiro", "2017", "1.6 MSI", "198.200", "CLI-0340", { data: "2026-12-15", km: "200.000" }),
+    vei("VEI-0413", "MCR-1A22", "VW Delivery 9.170", "2019", "3.8 Diesel", "245.300", "CLI-0340"),
+    vei("VEI-0412", "MCR-3B45", "VW Delivery 11.180", "2020", "3.8 Diesel", "187.900", "CLI-0340"),
+    vei("VEI-0411", "MCR-5C67", "Fiat Strada", "2021", "1.4 Fire", "98.400", "CLI-0340"),
+    vei("VEI-0410", "MCR-8D90", "Fiat Fiorino", "2018", "1.4 Evo", "156.700", "CLI-0340"),
+    vei("VEI-0409", "MCR-2E13", "Mercedes-Benz Accelo 815", "2016", "4.8 Diesel", "312.600", "CLI-0340"),
+    vei("VEI-0408", "ABC-8F40", "Hyundai HB20", "2019", "1.0 Flex", "96.700", "CLI-0338")
   ];
 
   /* ---------- Leitura e gravação ----------
@@ -113,6 +130,24 @@ window.IvanOS = (function () {
   function saveOrc(list) { localStorage.setItem(ORC_KEY, JSON.stringify(list)); }
   function loadCli() { return loadKey(CLI_KEY, CLI_EXEMPLOS, "id"); }
   function saveCli(list) { localStorage.setItem(CLI_KEY, JSON.stringify(list)); }
+  function saveVei(list) { localStorage.setItem(VEI_KEY, JSON.stringify(list)); }
+  function loadVei() {
+    var lista = loadKey(VEI_KEY, VEI_EXEMPLOS, "id");
+    // Migração: versões anteriores guardavam os veículos dentro do cadastro do cliente
+    var clientes = loadCli(), mudou = false;
+    clientes.forEach(function (c) {
+      if (!Array.isArray(c.veiculos)) return;
+      c.veiculos.forEach(function (v) {
+        if (!v.placa || lista.some(function (x) { return normPlaca(x.placa) === normPlaca(v.placa); })) return;
+        lista.unshift({ id: nextVeiCode(lista), placa: v.placa, veiculo: v.veiculo || "", ano: v.ano || "", motor: "", km: "",
+          clienteId: c.id, revisao: { data: "", km: "" }, obs: "", criadoEm: c.criadoEm || "" });
+      });
+      delete c.veiculos;
+      mudou = true;
+    });
+    if (mudou) { saveCli(clientes); saveVei(lista); }
+    return lista;
+  }
 
   function find(list, field, value) { return list.filter(function (x) { return x[field] === value; })[0]; }
 
@@ -129,6 +164,10 @@ window.IvanOS = (function () {
   function nextCliCode(list) {
     var max = list.reduce(function (m, c) { return Math.max(m, parseInt(String(c.id).split("-")[1], 10) || 0); }, 0);
     return "CLI-" + String(max + 1).padStart(4, "0");
+  }
+  function nextVeiCode(list) {
+    var max = list.reduce(function (m, v) { return Math.max(m, parseInt(String(v.id).split("-")[1], 10) || 0); }, 0);
+    return "VEI-" + String(max + 1).padStart(4, "0");
   }
   function nextOrcCode(list) {
     var max = list.reduce(function (m, o) { return Math.max(m, parseInt(String(o.codigo).split("-")[1], 10) || 0); }, 0);
@@ -181,38 +220,89 @@ window.IvanOS = (function () {
     if (!d) return null;
     return (lista || loadCli()).filter(function (c) { return mesmoCliente(c, d.cliente, d.whatsapp); })[0] || null;
   }
-  // OS do cliente (pelo nome, WhatsApp ou placa de um veículo cadastrado), da mais recente para a mais antiga
-  function ordensDoCliente(c, ordens) {
-    var placas = (c.veiculos || []).map(function (v) { return normPlaca(v.placa); });
+  // Veículos do cliente (cadastro de veículos)
+  function veiculosDoCliente(c, veiculos) {
+    if (!c) return [];
+    return (veiculos || loadVei()).filter(function (v) { return v.clienteId === c.id; });
+  }
+  // OS do cliente (pelo nome, WhatsApp ou placa de um veículo dele), da mais recente para a mais antiga
+  function ordensDoCliente(c, ordens, veiculos) {
+    var placas = veiculosDoCliente(c, veiculos).map(function (v) { return normPlaca(v.placa); });
     return (ordens || load()).filter(function (o) {
       return mesmoCliente(c, o.cliente, o.whatsapp) || (!!o.placa && placas.indexOf(normPlaca(o.placa)) !== -1);
-    })
-      .sort(function (a, b) { return String(b.criadaEm || "").localeCompare(String(a.criadaEm || "")); });
+    }).sort(maisRecente);
   }
-  // Veículos do cliente: cadastrados + os que aparecem nas OS
-  function veiculosDoCliente(c, ordens) {
-    var lista = (c.veiculos || []).slice(), placas = {};
-    lista.forEach(function (v) { placas[normPlaca(v.placa)] = true; });
-    ordensDoCliente(c, ordens).forEach(function (o) {
-      if (o.placa && !placas[normPlaca(o.placa)]) { placas[normPlaca(o.placa)] = true; lista.push(veic(o.veiculo, o.placa, o.ano || "")); }
-    });
-    return lista;
+  function maisRecente(a, b) { return String(b.criadaEm || "").localeCompare(String(a.criadaEm || "")); }
+
+  /* ---------- Veículo × OS ---------- */
+  function veiculoPorPlaca(placa, veiculos) {
+    var p = normPlaca(placa);
+    if (p.length !== 7) return null;
+    return (veiculos || loadVei()).filter(function (v) { return normPlaca(v.placa) === p; })[0] || null;
   }
-  /* Ao abrir uma OS ou criar um orçamento, o cliente novo entra no cadastro (e o veículo, se ainda não estiver) */
+  // Histórico de manutenção: todas as OS da placa, da mais recente para a mais antiga
+  function ordensDoVeiculo(v, ordens) {
+    var p = normPlaca(v.placa);
+    return (ordens || load()).filter(function (o) { return normPlaca(o.placa) === p; }).sort(maisRecente);
+  }
+  function kmNum(km) { return parseInt(soDigitos(km), 10) || 0; }
+  function fmtKm(n) { return n ? Number(n).toLocaleString("pt-BR") : ""; }
+  // Km atual: o maior entre o cadastro e as OS do veículo
+  function kmAtual(v, ordens) {
+    return ordensDoVeiculo(v, ordens).reduce(function (m, o) { return Math.max(m, kmNum(o.km)); }, kmNum(v.km));
+  }
+  // Orçamento ligado à OS
+  function orcDaOs(o, orcs) {
+    orcs = orcs || loadOrc();
+    return (o.orcamento && find(orcs, "codigo", o.orcamento)) || find(orcs, "os", o.os) || null;
+  }
+  /* Revisão próxima: data nos próximos 30 dias (ou vencida) ou faltando até 1.000 km */
+  function revisaoProxima(v, ordens) {
+    var r = v.revisao || {};
+    if (r.data) {
+      var hoje = new Date(); hoje.setHours(0, 0, 0, 0);
+      var dias = (new Date(r.data + "T00:00:00") - hoje) / 86400000;
+      if (dias <= 30) return true;
+    }
+    return !!r.km && kmNum(r.km) - kmAtual(v, ordens) <= 1000;
+  }
+
+  /* O veículo da OS/orçamento entra no cadastro (ou é atualizado: dono, ano, km) */
+  function registrarVeiculo(d, clienteId, em) {
+    if (!d || normPlaca(d.placa).length !== 7) return null;
+    var lista = loadVei();
+    var v = veiculoPorPlaca(d.placa, lista);
+    if (!v) {
+      v = { id: nextVeiCode(lista), placa: d.placa, veiculo: d.veiculo || "", ano: d.ano || "", motor: "", km: d.km || "",
+        clienteId: clienteId || null, revisao: { data: "", km: "" }, obs: "", criadoEm: em || "" };
+      lista.unshift(v);
+    } else {
+      if (!v.clienteId && clienteId) v.clienteId = clienteId;
+      if (!v.ano && d.ano) v.ano = d.ano;
+      if (!v.veiculo && d.veiculo) v.veiculo = d.veiculo;
+      if (kmNum(d.km) > kmNum(v.km)) v.km = fmtKm(kmNum(d.km));
+    }
+    saveVei(lista);
+    return v;
+  }
+
+  /* Ao salvar uma OS ou criar um orçamento: cliente novo entra no cadastro, e o veículo também */
   function registrarCliente(d, em) {
     if (!d || !d.cliente) return null;
     var lista = loadCli();
     var c = clienteDe(d, lista);
+    // Veículo já cadastrado: o dono dele é o cliente (ex.: OS aberta com outro nome/telefone da mesma empresa)
+    if (!c) {
+      var v = veiculoPorPlaca(d.placa);
+      if (v && v.clienteId) c = find(lista, "id", v.clienteId) || null;
+    }
     if (!c) {
       c = { id: nextCliCode(lista), nome: d.cliente, doc: "", whatsapp: d.whatsapp || "", email: "", cidade: "",
-        tipo: "particular", inadimplente: false, inadimplenciaObs: "", obs: "", criadoEm: em, veiculos: [] };
+        tipo: "particular", inadimplente: false, inadimplenciaObs: "", obs: "", criadoEm: em };
       lista.push(c);
+      saveCli(lista);
     }
-    c.veiculos = c.veiculos || [];
-    if (d.placa && !c.veiculos.some(function (v) { return normPlaca(v.placa) === normPlaca(d.placa); })) {
-      c.veiculos.push(veic(d.veiculo || "", d.placa, d.ano || ""));
-    }
-    saveCli(lista);
+    registrarVeiculo(d, c.id, em);
     return c;
   }
 
@@ -228,10 +318,13 @@ window.IvanOS = (function () {
 
   return {
     STATUS: STATUS, ORC_STATUS: ORC_STATUS, hist: hist,
-    load: load, save: save, loadOrc: loadOrc, saveOrc: saveOrc, loadCli: loadCli, saveCli: saveCli, find: find,
-    nextOsCode: nextOsCode, nextOrcCode: nextOrcCode, nextCliCode: nextCliCode,
-    soDigitos: soDigitos, normPlaca: normPlaca, clienteDe: clienteDe, ordensDoCliente: ordensDoCliente,
-    veiculosDoCliente: veiculosDoCliente, registrarCliente: registrarCliente,
+    load: load, save: save, loadOrc: loadOrc, saveOrc: saveOrc, loadCli: loadCli, saveCli: saveCli,
+    loadVei: loadVei, saveVei: saveVei, find: find,
+    nextOsCode: nextOsCode, nextOrcCode: nextOrcCode, nextCliCode: nextCliCode, nextVeiCode: nextVeiCode,
+    soDigitos: soDigitos, normPlaca: normPlaca, kmNum: kmNum, fmtKm: fmtKm,
+    clienteDe: clienteDe, ordensDoCliente: ordensDoCliente, veiculosDoCliente: veiculosDoCliente,
+    veiculoPorPlaca: veiculoPorPlaca, ordensDoVeiculo: ordensDoVeiculo, kmAtual: kmAtual, orcDaOs: orcDaOs,
+    revisaoProxima: revisaoProxima, registrarVeiculo: registrarVeiculo, registrarCliente: registrarCliente,
     somaItens: somaItens, totalOrc: totalOrc, totalAdicionais: totalAdicionais, orcVencido: orcVencido, bloqueioEtapa: bloqueioEtapa, eventosOrc: eventosOrc
   };
 })();

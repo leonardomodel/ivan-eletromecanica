@@ -683,8 +683,21 @@
   render();
 
   // orcamentos.html?abrir=ORC-0198  |  orcamentos.html?nova=OS-2026-0411 (orçamento pedido pela OS)
-  var abrir = App.param("abrir"), nova = App.param("nova"), cliParam = App.param("cliente");
-  if (abrir || nova || cliParam) history.replaceState(null, "", "orcamentos.html");
+  var abrir = App.param("abrir"), nova = App.param("nova"), cliParam = App.param("cliente"), veiParam = App.param("veiculo");
+  if (abrir || nova || cliParam || veiParam) history.replaceState(null, "", "orcamentos.html");
+  // Orçamento para um veículo do cadastro: orcamentos.html?veiculo=VEI-0418
+  if (veiParam) {
+    var vei = OS.find(OS.loadVei(), "id", veiParam);
+    var donoVei = vei && vei.clienteId ? OS.find(OS.loadCli(), "id", vei.clienteId) : null;
+    if (vei) {
+      openNew(null);
+      f.veiculo.value = vei.veiculo || ""; f.placa.value = vei.placa; f.ano.value = vei.ano || "";
+      if (donoVei) { f.cliente.value = donoVei.nome; f.whatsapp.value = donoVei.whatsapp || ""; }
+      metaEl.textContent = "Veículo " + vei.placa + (donoVei && donoVei.inadimplente ? " · proprietário inadimplente: somente orçamento, a OS fica bloqueada" : "");
+      metaEl.hidden = false;
+      itemsEl.querySelector("input").focus();
+    }
+  }
   if (cliParam) {
     var cli = OS.find(OS.loadCli(), "id", cliParam);
     if (cli) {

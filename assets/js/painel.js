@@ -123,6 +123,7 @@
     editing = null;
     resetForm();
     clienteBlock.hidden = true;
+    f.km.placeholder = "85.000";
     codeEl.textContent = OS.nextOsCode(ordens);
     titleEl.textContent = "Nova ordem de serviço";
     metaEl.hidden = true;
@@ -542,6 +543,24 @@
     return c;
   }
   f.cliente.addEventListener("input", checarInadimplente);
+  f.placa.addEventListener("input", function () {
+    if (editing) return;
+    var v = OS.veiculoPorPlaca(f.placa.value);
+    if (!v) return;
+    preencherVeiculo(v, false);
+  });
+
+  // Preenche veículo e proprietário (sem apagar o que já foi digitado, a não ser que "forcar")
+  function preencherVeiculo(v, forcar) {
+    var dono = v.clienteId ? OS.find(OS.loadCli(), "id", v.clienteId) : null;
+    if (forcar || !f.veiculo.value) f.veiculo.value = v.veiculo || "";
+    if (forcar || !f.ano.value) f.ano.value = v.ano || "";
+    if (forcar || !f.placa.value) f.placa.value = v.placa;
+    if (dono && (forcar || !f.cliente.value)) { f.cliente.value = dono.nome; f.whatsapp.value = dono.whatsapp || ""; }
+    var km = OS.kmAtual(v);
+    f.km.placeholder = km ? "Último: " + OS.fmtKm(km) : "85.000";
+    checarInadimplente();
+  }
   f.whatsapp.addEventListener("input", checarInadimplente);
 
   /* Máscaras */
@@ -658,6 +677,7 @@
       if (mudouStatus) ordem.historico.push(hist(dados.status, agora));
       Object.keys(dados).forEach(function (k) { ordem[k] = dados[k]; });
       ordem.atualizadaEm = agora;
+      OS.registrarCliente(ordem, agora); // atualiza o km do veículo no cadastro
     }
 
     save();
@@ -920,10 +940,22 @@
       openNew();
       f.cliente.value = cli.nome;
       f.whatsapp.value = cli.whatsapp || "";
-      var veics = OS.veiculosDoCliente(cli, ordens);
-      if (veics.length === 1) { f.veiculo.value = veics[0].veiculo; f.placa.value = veics[0].placa; f.ano.value = veics[0].ano || ""; }
+      var veics = OS.veiculosDoCliente(cli);
+      if (veics.length === 1) preencherVeiculo(veics[0], true);
       checarInadimplente();
       (veics.length === 1 ? f.km : f.veiculo).focus();
+    }
+  }
+
+  /* ---------- Nova OS para um veículo do cadastro: painel.html?veiculo=VEI-0418 ---------- */
+  var veiParam = App.param("veiculo");
+  if (veiParam) {
+    history.replaceState(null, "", "painel.html");
+    var veiculo = OS.find(OS.loadVei(), "id", veiParam);
+    if (veiculo) {
+      openNew();
+      preencherVeiculo(veiculo, true);
+      f.km.focus();
     }
   }
 
