@@ -108,9 +108,13 @@ window.IvanOS = (function () {
   }
 
   /* ---------- Orçamento ---------- */
-  function totalOrc(orc) {
-    return (orc.itens || []).reduce(function (t, i) { return t + (Number(i.qtd) || 0) * (Number(i.valor) || 0); }, 0);
+  function somaItens(list) {
+    return (list || []).reduce(function (t, i) { return t + (Number(i.qtd) || 0) * (Number(i.valor) || 0); }, 0);
   }
+  function totalOrc(orc) { return somaItens(orc.itens); }
+
+  /* Peças e serviços adicionados à OS durante o conserto (além do orçamento aprovado) */
+  function totalAdicionais(os) { return somaItens(os && os.adicionais); }
   // "Aguardando" com validade vencida
   function orcVencido(orc) {
     if (orc.situacao !== "aguardando" || !orc.validade) return false;
@@ -147,6 +151,6 @@ window.IvanOS = (function () {
     STATUS: STATUS, ORC_STATUS: ORC_STATUS, hist: hist,
     load: load, save: save, loadOrc: loadOrc, saveOrc: saveOrc, find: find,
     nextOsCode: nextOsCode, nextOrcCode: nextOrcCode,
-    totalOrc: totalOrc, orcVencido: orcVencido, bloqueioEtapa: bloqueioEtapa, eventosOrc: eventosOrc
+    somaItens: somaItens, totalOrc: totalOrc, totalAdicionais: totalAdicionais, orcVencido: orcVencido, bloqueioEtapa: bloqueioEtapa, eventosOrc: eventosOrc
   };
 })();

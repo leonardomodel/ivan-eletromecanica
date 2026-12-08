@@ -157,7 +157,7 @@
   </div>
 
   <!-- ===================== ORDEM DE SERVIÇO (popup: nova / abrir) ===================== -->
-  <dialog class="modal" id="osModal" aria-labelledby="osModalTitle">
+  <dialog class="modal modal--wide" id="osModal" aria-labelledby="osModalTitle">
     <form class="modal__box" id="osForm" novalidate>
       <header class="modal__head">
         <div>
@@ -289,13 +289,41 @@
               </div>
               <small class="field-hint" id="valorHint" hidden></small>
             </div>
-            <label class="checkbox field--full">
-              <input type="checkbox" name="notificar" checked />
-              <span class="checkbox__box" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
-              <span id="notificarLabel">Avisar o cliente pelo WhatsApp</span>
-            </label>
           </div>
         </fieldset>
+
+        <!-- Peças e serviços (a partir do conserto): itens do orçamento aprovado + itens adicionados -->
+        <fieldset class="form-group" id="itensGroup" hidden>
+          <legend>Peças e serviços</legend>
+          <div class="itens-orc" id="itensOrc" hidden></div>
+
+          <h4 class="itens-sub" id="itensAddTitle">Adicionados durante o conserto</h4>
+          <p class="field-hint itens-sub__hint" id="itensAddHint">Precisou de mais alguma peça ou serviço? Adicione aqui. O valor da OS é atualizado e o cliente pode ser avisado pelo WhatsApp.</p>
+          <div class="orc-items" id="osItems" aria-live="polite"></div>
+
+          <div class="orc-items__add">
+            <button type="button" class="btn btn--outline btn--sm" data-add-item="peca">
+              <svg class="icon" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+              Adicionar peça
+            </button>
+            <button type="button" class="btn btn--outline btn--sm" data-add-item="servico">
+              <svg class="icon" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+              Adicionar mão de obra
+            </button>
+          </div>
+
+          <dl class="orc-totals">
+            <div id="totOrcRow"><dt id="totOrcLabel">Orçamento</dt><dd class="mono" id="totOrc">R$ 0,00</dd></div>
+            <div><dt>Adicionados</dt><dd class="mono" id="totAdic">R$ 0,00</dd></div>
+            <div class="orc-totals__total"><dt>Total da OS</dt><dd class="mono" id="totOs">R$ 0,00</dd></div>
+          </dl>
+        </fieldset>
+
+        <label class="checkbox orc-notificar">
+          <input type="checkbox" name="notificar" checked />
+          <span class="checkbox__box" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+          <span id="notificarLabel">Avisar o cliente pelo WhatsApp</span>
+        </label>
 
         <!-- Histórico (somente ao abrir uma OS existente) -->
         <fieldset class="form-group" id="historyGroup" hidden>

@@ -459,7 +459,7 @@
     if (!os) return;
     var agora = App.nowLocalISO();
     os.orcamento = orc.codigo;
-    os.valor = OS.totalOrc(orc);
+    os.valor = OS.totalOrc(orc) + OS.totalAdicionais(os); // orçamento + itens adicionados no conserto
     if (criado && (os.status === "recebido" || os.status === "diagnostico")) {
       os.status = "aprovacao";
       os.historico = (os.historico || []).concat([OS.hist("aprovacao", agora)]);

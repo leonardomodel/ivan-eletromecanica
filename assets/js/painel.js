@@ -129,6 +129,9 @@
     orcAtual = null;
     f.valor.readOnly = false;
     valorHint.hidden = true;
+    adicionais = [];
+    somaAdicAnterior = 0;
+    itensGroup.hidden = true;
     notificarLabel.textContent = "Avisar o cliente pelo WhatsApp";
     f.notificar.checked = true;
     historyGroup.hidden = true;
@@ -168,13 +171,11 @@
 
     orcamentos = OS.loadOrc();
     orcAtual = orcDa(o);
-    // Com orçamento, o valor da OS é o total do orçamento
+    // Com orçamento, o valor da OS é o total do orçamento + itens adicionados (não editável à mão)
     f.valor.readOnly = !!orcAtual;
-    valorHint.hidden = !orcAtual;
-    if (orcAtual) {
-      f.valor.value = OS.totalOrc(orcAtual).toLocaleString("pt-BR", { minimumFractionDigits: 2 });
-      valorHint.textContent = "Valor do orçamento " + orcAtual.codigo + ". Para alterar, edite o orçamento.";
-    }
+    adicionais = JSON.parse(JSON.stringify(o.adicionais || []));
+    somaAdicAnterior = OS.somaItens(adicionais);
+    renderAdicionais();
 
     renderHistory(o);
     historyGroup.hidden = false;
@@ -191,12 +192,21 @@
       .map(function (h, i) { return { tipo: "status", status: h.status, em: h.em, ordem: i }; });
     // No mesmo instante, o evento do orçamento vem antes (ex.: aprovado e logo em seguida "Gerar OS")
     var eventos = OS.eventosOrc(orcDa(o)).map(function (e, i) { e.ordem = -1000 + i; return e; });
+    // Itens adicionados no conserto (um evento por vez que foram salvos)
+    var porData = {};
+    (o.adicionais || []).forEach(function (it) { if (it.em) porData[it.em] = (porData[it.em] || 0) + 1; });
+    Object.keys(porData).forEach(function (em) {
+      eventos.push({ tipo: "itens", em: em, qtd: porData[em], ordem: -500 });
+    });
     return etapas.concat(eventos).sort(function (a, b) {
       return String(a.em || "").localeCompare(String(b.em || "")) || a.ordem - b.ordem;
     });
   }
 
   function seloHistorico(h) {
+    if (h.tipo === "itens") {
+      return '<span class="status status--itens">' + (h.qtd === 1 ? "Item adicionado" : h.qtd + " itens adicionados") + "</span>";
+    }
     if (h.tipo === "orc") {
       return '<span class="orc-status orc-status--' + esc(h.situacao) + '">' + esc(h.rotulo) + "</span>";
     }
@@ -205,7 +215,7 @@
 
   function renderHistory(o) {
     historyList.innerHTML = historicoCompleto(o).reverse().map(function (h) {
-      return '<li class="' + (h.tipo === "orc" ? "is-orc is-orc--" + esc(h.situacao) : "") + '">' + seloHistorico(h) +
+      return '<li class="' + (h.tipo === "orc" ? "is-orc is-orc--" + esc(h.situacao) : h.tipo === "itens" ? "is-itens" : "") + '">' + seloHistorico(h) +
         '<time datetime="' + esc(h.em) + '">' + esc(fmtDateTime(h.em) || "—") + "</time></li>";
     }).join("");
   }
@@ -316,6 +326,7 @@
         esc(STATUS[escolhida]) + "</strong> quando você salvar.";
     }
     submitText.textContent = pendente ? "Salvar e mudar para " + STATUS[escolhida] : "Salvar alterações";
+    renderItensGroup();
   }
 
   function showBlock(msg) {
@@ -368,6 +379,146 @@
     if (editing && e.target.name === "status") setStage(e.target.value);
   });
 
+  /* ---------- Peças e serviços da OS ----------
+     A partir do conserto, a OS mostra os itens do orçamento aprovado (fixos: foram aprovados pelo cliente)
+     e permite adicionar peças e mão de obra que surgirem durante o serviço. */
+  var POS_APROVACAO = ["conserto", "peca", "pronto", "entregue"];
+  var itensGroup = document.getElementById("itensGroup");
+  var itensOrcEl = document.getElementById("itensOrc");
+  var itensAddTitle = document.getElementById("itensAddTitle");
+  var itensAddHint = document.getElementById("itensAddHint");
+  var osItemsEl = document.getElementById("osItems");
+  var adicionais = [];          // itens adicionados na OS aberta
+  var somaAdicAnterior = 0;     // OS sem orçamento: o valor digitado é ajustado pela diferença
+  var ICON_TRASH = '<svg class="icon" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
+  var TIPO_ITEM = { peca: "Peça", servico: "Mão de obra" };
+
+  function subtotal(it) { return (Number(it.qtd) || 0) * (Number(it.valor) || 0); }
+  function fmtValor(n) { return n ? Number(n).toLocaleString("pt-BR", { minimumFractionDigits: 2 }) : ""; }
+  function parseValor(v) { return v ? Number(String(v).replace(/\./g, "").replace(",", ".")) || 0 : 0; }
+  function orcAprovado(orc) { return orc && orc.situacao === "aprovado" ? orc : null; }
+  function itemVazio(it) { return !String(it.descricao || "").trim() && !(it.valor > 0); }
+  function mostraItens(o) { return POS_APROVACAO.indexOf(o.status) !== -1 || (o.adicionais || []).length > 0; }
+
+  function renderItensGroup() {
+    var mostra = !!editing && (POS_APROVACAO.indexOf(f.status.value) !== -1 || adicionais.length > 0);
+    itensGroup.hidden = !mostra;
+    var orc = orcAprovado(orcAtual);
+    itensOrcEl.hidden = !orc;
+    if (orc) {
+      itensOrcEl.innerHTML = '<div class="itens-orc__head">' + ICON_LOCK +
+          '<span>Do orçamento <strong class="mono">' + esc(orc.codigo) + "</strong>, aprovado pelo cliente</span>" +
+          '<span class="mono itens-orc__total">' + esc(brl.format(OS.totalOrc(orc))) + "</span></div>" +
+        '<ul class="itens-orc__list">' + (orc.itens || []).map(function (it) {
+          return '<li><span class="itens-orc__tipo">' + esc(TIPO_ITEM[it.tipo] || it.tipo) + "</span>" +
+            '<span class="itens-orc__desc">' + esc(it.descricao) + "</span>" +
+            '<span class="mono itens-orc__qtd">' + esc(it.qtd) + " × " + esc(brl.format(Number(it.valor) || 0)) + "</span>" +
+            '<span class="mono itens-orc__sub">' + esc(brl.format(subtotal(it))) + "</span></li>";
+        }).join("") + "</ul>" +
+        '<p class="field-hint">Estes itens foram aprovados no orçamento. Para alterá-los, abra o orçamento.</p>';
+    }
+    itensAddTitle.textContent = orc ? "Adicionados durante o conserto" : "Peças e mão de obra do serviço";
+    itensAddHint.textContent = orc
+      ? "Precisou de mais alguma peça ou serviço? Adicione aqui. O valor da OS é atualizado e o cliente pode ser avisado pelo WhatsApp."
+      : "Adicione as peças e a mão de obra usadas. O valor é somado ao valor da OS e o cliente pode ser avisado pelo WhatsApp.";
+  }
+
+  function renderAdicionais() {
+    if (!adicionais.length) {
+      osItemsEl.innerHTML = '<p class="orc-items__empty">Nenhum item adicionado.</p>';
+    } else {
+      osItemsEl.innerHTML = '<div class="orc-item orc-item--head" aria-hidden="true"><span>Tipo</span><span>Descrição</span><span>Qtd.</span><span>Valor unit.</span><span>Subtotal</span><span></span></div>' +
+        adicionais.map(function (it, i) {
+          return '<div class="orc-item" data-i="' + i + '">' +
+            '<div class="select"><select class="input" data-f="tipo" aria-label="Tipo do item adicionado ' + (i + 1) + '">' +
+              '<option value="peca"' + (it.tipo === "peca" ? " selected" : "") + ">Peça</option>" +
+              '<option value="servico"' + (it.tipo === "servico" ? " selected" : "") + ">Mão de obra</option></select>" +
+              '<svg class="icon" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></div>' +
+            '<input type="text" class="input" data-f="descricao" value="' + esc(it.descricao) + '" placeholder="' + (it.tipo === "peca" ? "Ex.: Mangueira do radiador" : "Ex.: Troca da mangueira") + '" aria-label="Descrição do item adicionado ' + (i + 1) + '" />' +
+            '<input type="text" class="input" data-f="qtd" value="' + esc(it.qtd) + '" inputmode="numeric" aria-label="Quantidade do item adicionado ' + (i + 1) + '" />' +
+            '<div class="input-prefix"><span>R$</span><input type="text" class="input mono" data-f="valor" value="' + esc(fmtValor(it.valor)) + '" placeholder="0,00" inputmode="numeric" aria-label="Valor unitário do item adicionado ' + (i + 1) + '" /></div>' +
+            '<span class="mono orc-item__sub" data-sub>' + esc(brl.format(subtotal(it))) + "</span>" +
+            '<button type="button" class="orc-item__remove" data-remove aria-label="Remover item adicionado ' + (i + 1) + '" title="Remover item">' + ICON_TRASH + "</button>" +
+            "</div>";
+        }).join("");
+    }
+    renderItensGroup();
+    atualizarValor();
+  }
+
+  // Valor da OS: com orçamento = orçamento + adicionados; sem orçamento = valor digitado ajustado pela diferença dos adicionados
+  function atualizarValor() {
+    var adic = OS.somaItens(adicionais);
+    if (orcAtual) {
+      f.valor.value = fmtValor(OS.totalOrc(orcAtual) + adic);
+    } else if (adic !== somaAdicAnterior) {
+      f.valor.value = fmtValor(Math.max(0, parseValor(f.valor.value) + adic - somaAdicAnterior));
+    }
+    somaAdicAnterior = adic;
+
+    document.getElementById("totOrcRow").hidden = !orcAtual;
+    if (orcAtual) {
+      document.getElementById("totOrcLabel").textContent = "Orçamento " + orcAtual.codigo;
+      document.getElementById("totOrc").textContent = brl.format(OS.totalOrc(orcAtual));
+    }
+    document.getElementById("totAdic").textContent = brl.format(adic);
+    document.getElementById("totOs").textContent = brl.format(parseValor(f.valor.value));
+
+    valorHint.hidden = !orcAtual;
+    if (orcAtual) {
+      valorHint.textContent = adic
+        ? "Orçamento " + orcAtual.codigo + " + itens adicionados. Para alterar, edite os itens."
+        : "Valor do orçamento " + orcAtual.codigo + ". Para alterar, edite o orçamento.";
+    }
+  }
+
+  osItemsEl.addEventListener("input", function (e) {
+    var row = e.target.closest(".orc-item[data-i]");
+    if (!row) return;
+    var it = adicionais[row.dataset.i];
+    var campo = e.target.dataset.f;
+    if (campo === "qtd") {
+      e.target.value = e.target.value.replace(/\D/g, "").slice(0, 3);
+      it.qtd = Number(e.target.value) || 0;
+    } else if (campo === "valor") {
+      var d = e.target.value.replace(/\D/g, "").slice(0, 9);
+      e.target.value = d ? (Number(d) / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2 }) : "";
+      it.valor = parseValor(e.target.value);
+    } else if (campo === "descricao") {
+      it.descricao = e.target.value;
+    }
+    e.target.classList.remove("is-invalid");
+    row.querySelector("[data-sub]").textContent = brl.format(subtotal(it));
+    atualizarValor();
+  });
+  osItemsEl.addEventListener("change", function (e) {
+    var row = e.target.closest(".orc-item[data-i]");
+    if (row && e.target.dataset.f === "tipo") adicionais[row.dataset.i].tipo = e.target.value;
+  });
+  osItemsEl.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-remove]");
+    if (!b) return;
+    adicionais.splice(Number(b.closest(".orc-item").dataset.i), 1);
+    renderAdicionais();
+  });
+  form.querySelectorAll("[data-add-item]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      adicionais.push({ tipo: b.dataset.addItem, descricao: "", qtd: 1, valor: 0 });
+      renderAdicionais();
+      f.notificar.checked = true; // item novo: sugere avisar o cliente
+      osItemsEl.querySelector(".orc-item:last-child [data-f=descricao]").focus();
+    });
+  });
+
+  // Itens preenchidos (linhas totalmente vazias são ignoradas)
+  function adicionaisLimpos() {
+    return adicionais.filter(function (it) { return !itemVazio(it); }).map(function (it) {
+      var c = { tipo: it.tipo, descricao: String(it.descricao).trim(), qtd: Number(it.qtd) || 0, valor: Number(it.valor) || 0 };
+      if (it.em) c.em = it.em;
+      return c;
+    });
+  }
+
   /* Máscaras */
   f.whatsapp.addEventListener("input", function () {
     var d = this.value.replace(/\D/g, "").slice(0, 11), out = d;
@@ -408,7 +559,8 @@
       tecnico: f.tecnico.value,
       previsao: f.previsao.value,
       status: f.status.value,
-      valor: f.valor.value ? Number(f.valor.value.replace(/\./g, "").replace(",", ".")) : 0
+      valor: f.valor.value ? Number(f.valor.value.replace(/\./g, "").replace(",", ".")) : 0,
+      adicionais: adicionaisLimpos()
     };
   }
 
@@ -419,9 +571,23 @@
     if (f.placa.value && f.placa.value.replace(/\W/g, "").length !== 7) invalid.push(f.placa);
 
     required.forEach(function (el) { el.classList.toggle("is-invalid", invalid.indexOf(el) !== -1); });
-    if (invalid.length) {
-      feedback.textContent = "Confira os campos destacados: cliente, WhatsApp, veículo, placa (7 caracteres) e serviço.";
-      invalid[0].focus();
+
+    var itensInvalidos = [];
+    osItemsEl.querySelectorAll(".orc-item[data-i]").forEach(function (row) {
+      var it = adicionais[row.dataset.i];
+      if (itemVazio(it)) return; // linha vazia é ignorada ao salvar
+      var d = row.querySelector("[data-f=descricao]"), v = row.querySelector("[data-f=valor]"), q = row.querySelector("[data-f=qtd]");
+      d.classList.toggle("is-invalid", !String(it.descricao).trim());
+      v.classList.toggle("is-invalid", !(it.valor > 0));
+      q.classList.toggle("is-invalid", !(it.qtd > 0));
+      if (!String(it.descricao).trim() || !(it.valor > 0) || !(it.qtd > 0)) itensInvalidos.push(d);
+    });
+
+    if (invalid.length || itensInvalidos.length) {
+      feedback.textContent = invalid.length
+        ? "Confira os campos destacados: cliente, WhatsApp, veículo, placa (7 caracteres) e serviço."
+        : "Preencha descrição, quantidade e valor de cada item adicionado (ou remova o item).";
+      (invalid[0] || itensInvalidos[0]).focus();
       return false;
     }
     feedback.textContent = "";
@@ -440,7 +606,9 @@
       var bloqueio = OS.bloqueioEtapa(editing, dados.status, orcAtual);
       if (bloqueio) { showBlock(bloqueio); return; }
     }
-    if (!criada && orcAtual) { dados.valor = OS.totalOrc(orcAtual); dados.orcamento = orcAtual.codigo; }
+    var novos = dados.adicionais.filter(function (it) { return !it.em; });
+    novos.forEach(function (it) { it.em = agora; });
+    if (!criada && orcAtual) { dados.valor = OS.totalOrc(orcAtual) + OS.somaItens(dados.adicionais); dados.orcamento = orcAtual.codigo; }
 
     if (criada) {
       ordem = dados;
@@ -465,10 +633,11 @@
     render(ordem.os);
     modal.close();
     toast(criada ? ordem.os + " aberta para " + ordem.cliente + "." :
-      ordem.os + (mudouStatus ? " agora está em: " + STATUS[ordem.status] + "." : " atualizada."));
+      ordem.os + (mudouStatus ? " agora está em: " + STATUS[ordem.status] + "." :
+        novos.length ? ": " + (novos.length === 1 ? "1 item adicionado" : novos.length + " itens adicionados") + "." : " atualizada."));
 
     if (f.notificar.checked) {
-      var msg = criada ? msgAbertura(ordem) : msgAtualizacao(ordem, mudouStatus);
+      var msg = criada ? msgAbertura(ordem) : msgAtualizacao(ordem, mudouStatus, novos);
       window.IvanWhats.open(foneWhats(ordem.whatsapp), msg);
     }
   });
@@ -525,10 +694,20 @@
     entregue: ["🏁 Veículo *entregue*! Muito obrigado pela confiança 🙌💙"]
   };
 
-  function msgAtualizacao(o, mudouStatus) {
-    var l = saudacao(o).concat([""])
-      .concat(mudouStatus ? NOVIDADE[o.status] : ["📝 Atualizamos as informações da sua ordem de serviço. Confira: 👇"])
-      .concat([""]).concat(linhasResumo(o));
+  function msgAtualizacao(o, mudouStatus, novos) {
+    novos = novos || [];
+    var abertura = mudouStatus ? NOVIDADE[o.status]
+      : novos.length ? ["🔩 Durante o serviço, nosso técnico identificou a necessidade de *" + (novos.length === 1 ? "um item adicional" : "itens adicionais") + "* no seu veículo. Confira: 👇"]
+      : ["📝 Atualizamos as informações da sua ordem de serviço. Confira: 👇"];
+    var l = saudacao(o).concat([""]).concat(abertura).concat([""]).concat(linhasResumo(o));
+    if (novos.length) {
+      l.push("", "➕ *Itens adicionados:*");
+      novos.forEach(function (it) {
+        l.push((it.tipo === "peca" ? "🔩 " : "🛠️ ") + it.descricao + (it.qtd > 1 ? " (" + it.qtd + "x)" : "") + ": " + brl.format(subtotal(it)));
+      });
+      l.push("💵 *Total adicionado:* " + brl.format(OS.somaItens(novos)) + " (já somado ao valor acima)", "",
+        "✅ Se estiver de acordo, responda *OK* para seguirmos com o serviço. 👍");
+    }
     if (o.laudo) l.push("", "🧰 *Diagnóstico e serviços:* " + o.laudo);
     if (o.status === "pronto") l.push("", "🕗 *Horário para retirada:*", "Seg a Sex: 08:00–18:00", "Sábado: 08:00–12:00");
     if (o.status === "entregue") l.push("", "⭐ Se puder, conte pra gente como foi o atendimento. Sua opinião ajuda muito!", "🛣️ Boa viagem e até a próxima!");
@@ -570,20 +749,58 @@
     "</div>";
   }
 
-  function buildDoc(o) {
-    var historico = historicoCompleto(o).map(function (h) {
-      return "<tr><td>" + esc(fmtDateTime(h.em) || "—") + "</td><td>" + seloHistorico(h) + "</td></tr>";
-    }).join("");
+  // Peças e serviços no PDF: itens do orçamento aprovado + adicionados (vão para a página 2)
+  function docItens(o) {
+    if (!mostraItens(o)) return null;
+    var orc = orcAprovado(orcDa(o));
+    var doOrc = orc ? orc.itens || [] : [];
+    var adic = o.adicionais || [];
+    if (!doOrc.length && !adic.length) return null;
+    function linha(it, extra) {
+      return "<tr><td>" + esc(TIPO_ITEM[it.tipo] || it.tipo) + "</td><td>" + esc(it.descricao) +
+        (extra ? ' <span class="os-doc__tag">Adicionado</span>' : "") + "</td>" +
+        '<td class="num">' + esc(it.qtd) + '</td><td class="num mono">' + esc(brl.format(Number(it.valor) || 0)) + "</td>" +
+        '<td class="num mono">' + esc(brl.format(subtotal(it))) + "</td></tr>";
+    }
+    return {
+      orc: orc, totalOrc: OS.somaItens(doOrc), totalAdic: OS.somaItens(adic), temAdic: adic.length > 0,
+      tabela: '<section class="os-doc__box"><h3>Peças e serviços</h3>' +
+        '<table class="os-doc__items"><thead><tr><th>Tipo</th><th>Descrição</th><th class="num">Qtd.</th><th class="num">Valor unit.</th><th class="num">Subtotal</th></tr></thead>' +
+        "<tbody>" + doOrc.map(function (it) { return linha(it, false); }).join("") +
+        adic.map(function (it) { return linha(it, true); }).join("") + "</tbody></table></section>"
+    };
+  }
 
-    return '<article class="os-doc">' +
-      '<header class="os-doc__head">' +
+  function docHead(o) {
+    return '<header class="os-doc__head">' +
         '<div class="os-doc__logo"><img src="' + LOGO + '" alt="" /></div>' +
         '<div class="os-doc__id"><span>Ordem de serviço</span><strong class="mono">' + esc(o.os) + "</strong></div>" +
         '<div class="os-doc__status"><span class="status status--' + esc(o.status) + '">' + esc(STATUS[o.status]) + "</span>" +
           "<small>Emitida em " + esc(fmtDateTime(nowLocalISO())) + "</small></div>" +
       "</header>" +
-      '<div class="os-doc__band">' + esc(OFICINA.nome) + " · " + esc(OFICINA.cidade) + " · " + esc(OFICINA.fone) + "</div>" +
+      '<div class="os-doc__band">' + esc(OFICINA.nome) + " · " + esc(OFICINA.cidade) + " · " + esc(OFICINA.fone) + "</div>";
+  }
+  function docFoot(o, pagina, total) {
+    return '<footer class="os-doc__foot"><span>' + esc(OFICINA.nome) + "</span><span>" + esc(o.os) + " · Página " + pagina + " de " + total + "</span></footer>";
+  }
+  // Subtotais do quadro azul (orçamento + adicionados)
+  function docSubtotais(itensDoc) {
+    if (!itensDoc || !itensDoc.temAdic) return "";
+    return '<dl class="os-doc__subtotals">' +
+      (itensDoc.orc ? "<div><dt>Orçamento " + esc(itensDoc.orc.codigo) + '</dt><dd class="mono">' + esc(brl.format(itensDoc.totalOrc)) + "</dd></div>" : "") +
+      '<div><dt>Itens adicionados</dt><dd class="mono">' + esc(brl.format(itensDoc.totalAdic)) + "</dd></div></dl>";
+  }
 
+  /* Página 1: dados da OS, histórico e valor. Página 2 (quando há peças e serviços): a lista de itens. */
+  function buildDoc(o) {
+    var itensDoc = docItens(o);
+    var paginas = itensDoc ? 2 : 1;
+    var valor = o.valor ? esc(brl.format(o.valor)) : "A orçar";
+    var historico = historicoCompleto(o).map(function (h) {
+      return "<tr><td>" + esc(fmtDateTime(h.em) || "—") + "</td><td>" + seloHistorico(h) + "</td></tr>";
+    }).join("");
+
+    var pagina1 = '<article class="os-doc">' + docHead(o) +
       '<div class="os-doc__body">' +
         '<div class="os-doc__cols">' +
           '<section class="os-doc__box"><h3>Cliente</h3>' +
@@ -604,18 +821,39 @@
 
         '<div class="os-doc__cols os-doc__cols--total">' +
           '<section class="os-doc__box"><h3>Histórico de status</h3><table class="os-doc__history">' + historico + "</table></section>" +
-          '<section class="os-doc__total"><span>Valor estimado</span><strong class="mono">' + (o.valor ? esc(brl.format(o.valor)) : "A orçar") + "</strong>" +
-            "<small>Nenhum serviço adicional é executado sem a aprovação prévia do cliente.</small></section>" +
+          '<section class="os-doc__total">' + docSubtotais(itensDoc) +
+            "<span>" + (itensDoc ? "Valor total" : "Valor estimado") + '</span><strong class="mono">' + valor + "</strong>" +
+            "<small>" + (itensDoc ? "Peças e serviços detalhados na página 2. " : "") +
+              "Nenhum serviço adicional é executado sem a aprovação prévia do cliente.</small></section>" +
         "</div>" +
 
         '<div class="os-doc__signs">' +
           "<div><span></span>Assinatura do cliente</div>" +
           "<div><span></span>" + esc(o.tecnico || "Responsável técnico") + " · Responsável técnico</div>" +
         "</div>" +
-      "</div>" +
-
-      '<footer class="os-doc__foot"><span>' + esc(OFICINA.nome) + "</span><span>" + esc(o.os) + " · Página 1 de 1</span></footer>" +
+      "</div>" + docFoot(o, 1, paginas) +
     "</article>";
+
+    if (!itensDoc) return pagina1;
+
+    var nota = itensDoc.orc
+      ? "Os itens do orçamento " + esc(itensDoc.orc.codigo) + " foram aprovados pelo cliente" +
+        (itensDoc.orc.aprovadoEm ? " em " + esc(fmtDateTime(itensDoc.orc.aprovadoEm)) : "") + "." +
+        (itensDoc.temAdic ? " Os itens marcados como <strong>Adicionado</strong> foram incluídos durante o conserto." : "")
+      : "Peças e mão de obra utilizadas no serviço.";
+
+    var pagina2 = '<article class="os-doc">' + docHead(o) +
+      '<div class="os-doc__body">' + itensDoc.tabela +
+        '<div class="os-doc__cols os-doc__cols--total">' +
+          '<section class="os-doc__box"><h3>Observações</h3><p>' + nota + "</p></section>" +
+          '<section class="os-doc__total">' + docSubtotais(itensDoc) +
+            '<span>Valor total</span><strong class="mono">' + valor + "</strong>" +
+            "<small>Nenhum serviço adicional é executado sem a aprovação prévia do cliente.</small></section>" +
+        "</div>" +
+      "</div>" + docFoot(o, 2, paginas) +
+    "</article>";
+
+    return '<div class="os-doc-pages">' + pagina1 + pagina2 + "</div>";
   }
 
   // Dados atuais (inclui alterações ainda não salvas no formulário)

@@ -211,6 +211,7 @@
 .status--peca { background: var(--secondary); color: var(--on-secondary); }
 .status--pronto { background: var(--success); color: var(--on-success); }
 .status--entregue { background: transparent; color: var(--on-surface-variant); box-shadow: inset 0 0 0 1px var(--outline); }
+.status--itens { background: transparent; color: var(--brand-navy); box-shadow: inset 0 0 0 1px var(--brand-navy); }
 
 /* Linhas clicáveis (abrir OS) */
 .os-table tr.is-clickable { cursor: pointer; }
@@ -427,6 +428,7 @@
 .history li:first-child::before { top: 50%; }
 .history li:last-child::before { bottom: 50%; }
 .history li:only-child::before { display: none; }
+.history li.is-itens::after { background: var(--brand-navy); }
 .history li.is-orc--aprovado::after { background: var(--success); }
 .history li.is-orc--recusado::after { background: var(--error); }
 .history li.is-orc--aguardando::after { background: var(--warning); }
@@ -461,6 +463,8 @@
   -webkit-print-color-adjust: exact; print-color-adjust: exact;
 }
 .os-doc .mono { font-family: var(--font-mono); font-weight: 500; }
+/* Documento com mais de uma página: cada .os-doc é uma folha A4 */
+.os-doc + .os-doc { break-before: page; page-break-before: always; }
 
 .os-doc__head {
   display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8mm;
@@ -517,6 +521,12 @@
   display: inline-block; vertical-align: middle;
   height: 5.4mm; padding: 0 2.8mm;
   font-family: var(--font-body); font-size: 8pt; line-height: 5.4mm;
+}
+.os-doc .status--itens { box-shadow: none; border: 1px solid var(--brand-navy); line-height: calc(5.4mm - 2px); }
+.os-doc__tag {
+  display: inline-block; margin-left: 1.5mm; padding: 0 1.8mm; height: 4.2mm; line-height: calc(4.2mm - 2px);
+  border: 1px solid var(--brand-navy); border-radius: var(--rounded-full);
+  font-size: 6.5pt; font-weight: 600; color: var(--brand-navy); vertical-align: middle;
 }
 .os-doc .status--entregue { box-shadow: none; border: 1px solid var(--outline); line-height: calc(5.4mm - 2px); }
 .os-doc .status--aprovacao { box-shadow: none; border: 1px solid var(--warning); line-height: calc(5.4mm - 2px); }
@@ -664,6 +674,31 @@ html.is-rendering-pdf body > div > img { display: inline !important; }
 .orc-totals__total dt { font-weight: 600; color: var(--on-surface); }
 .orc-totals__total dd { font-size: 17px; line-height: 24px; color: var(--success); }
 .orc-notificar { margin-top: var(--gutter-md); }
+
+/* OS: peças e serviços (itens do orçamento aprovado + adicionados no conserto) */
+.itens-orc {
+  padding: 12px var(--gutter-md);
+  background: var(--surface-container-low);
+  border: 1px solid var(--outline-variant); border-radius: var(--rounded-md);
+}
+.itens-orc[hidden] { display: none; }
+.itens-orc__head { display: flex; align-items: center; gap: var(--gutter-sm); font-size: 15px; line-height: 23px; color: var(--on-surface); }
+.itens-orc__head .icon { width: 18px; height: 18px; color: var(--success); flex-shrink: 0; }
+.itens-orc__head strong { font-weight: 500; color: var(--brand-navy); }
+.itens-orc__total { margin-left: auto; color: var(--success); white-space: nowrap; }
+.itens-orc__list { list-style: none; margin: 8px 0; padding: 0; }
+.itens-orc__list li {
+  display: grid; grid-template-columns: 104px minmax(0, 1fr) auto 104px; gap: var(--gutter-sm); align-items: baseline;
+  padding: 8px 0; border-top: 1px solid var(--outline-variant);
+  font-size: 15px; line-height: 23px;
+}
+.itens-orc__tipo { font-size: 13px; font-weight: 600; letter-spacing: 0.25px; color: var(--on-surface-variant); }
+.itens-orc__qtd { font-size: 14px; color: var(--on-surface-variant); white-space: nowrap; }
+.itens-orc__sub { font-size: 14px; text-align: right; white-space: nowrap; }
+.itens-orc .field-hint { margin: 0; }
+.itens-sub { margin: var(--gutter-md) 0 0; font-size: 15px; line-height: 23px; font-weight: 600; color: var(--on-surface); }
+.itens-sub__hint { display: block; margin: 2px 0 12px; }
+#itensOrc[hidden] + .itens-sub { margin-top: 0; }
 .orc-notificar[hidden] { display: none; }
 
 /* Orçamento vinculado dentro da etapa (OS) / situação (orçamento) */
@@ -820,6 +855,10 @@ html.is-rendering-pdf body > div > img { display: inline !important; }
   .orc-item__sub { grid-column: 1 / -1; text-align: left; }
   .orc-item__sub::before { content: "Subtotal: "; font-family: var(--font-body); color: var(--on-surface-variant); }
   .orc-totals { max-width: none; }
+  .itens-orc__list li { grid-template-columns: minmax(0, 1fr) auto; row-gap: 0; }
+  .itens-orc__tipo { grid-column: 1 / -1; }
+  .itens-orc__qtd { grid-column: 1; }
+  .itens-orc__sub { grid-column: 2; grid-row: 2 / 4; align-self: center; }
   .page-head__actions { width: 100%; }
   .search { flex: 1; width: auto; }
   .search .input { font-size: 16px; }
