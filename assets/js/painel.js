@@ -176,6 +176,10 @@
     // Com orçamento, o valor da OS é o total do orçamento + itens adicionados (não editável à mão)
     f.valor.readOnly = !!orcAtual;
     adicionais = JSON.parse(JSON.stringify(o.adicionais || []));
+    adicionais.forEach(function (it) {
+      if (it.tipo === "peca" && !it.pecaId) it.legado = true;          // lançada antes do controle de estoque
+      if (it.pecaId) { it.salvo = Number(it.qtd) || 0; it.pecaSalva = it.pecaId; } // já saiu do estoque
+    });
     somaAdicAnterior = OS.somaItens(adicionais);
     renderAdicionais();
 
@@ -238,13 +242,30 @@
   var ICON_CHECK = '<svg class="icon" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>';
   var ICON_LOCK = '<svg class="icon" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
   var ICON_DOC = '<svg class="icon" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>';
+  var ICON_BOX = '<svg class="icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 13h6"/></svg>';
+  var faltaAtual = [];  // peças sem estoque para iniciar o conserto (OS aberta)
 
   // O que o operador deve fazer em cada etapa (considerando o orçamento)
-  function proximo(o, orc) {
+  function listaFalta(falta) {
+    return falta.map(function (x) {
+      return "<strong>" + esc(x.peca.descricao) + "</strong> (precisa de " + x.precisa + ", há " + x.disponivel + ")";
+    }).join(", ");
+  }
+  // Orçamento aprovado, mas sem peça no estoque para começar o conserto
+  function semEstoque(cod, falta) {
+    return { hint: "O orçamento " + cod + " foi aprovado, mas <strong>falta peça no estoque</strong>: " + listaFalta(falta) +
+        ". Marque <strong>Aguardando peça</strong> e registre a entrada quando a peça chegar.",
+      acoes: [{ stage: "peca", label: "Aguardando peça" }, { action: "estoque", label: "Registrar entrada da peça" },
+        { stage: "conserto", label: "Iniciar conserto", bloqueado: true, motivo: "estoque" }] };
+  }
+
+  function proximo(o, orc, falta) {
     var cod = orc ? "<strong>" + esc(orc.codigo) + "</strong>" : "";
     var aprovado = orc && orc.situacao === "aprovado";
+    falta = falta || [];
     switch (o.status) {
       case "recebido":
+        if (aprovado && falta.length) return semEstoque(cod, falta);
         return aprovado
           ? { hint: "O orçamento " + cod + " já foi aprovado pelo cliente. Toque em <strong>Iniciar conserto</strong>.",
               acoes: [{ stage: "conserto", label: "Iniciar conserto" }] }
@@ -259,6 +280,7 @@
       case "aprovacao":
         if (!orc) return { hint: "Esta OS ainda não tem orçamento. Crie o orçamento para enviar ao cliente.",
           acoes: [{ action: "criar-orc", label: "Criar orçamento" }] };
+        if (aprovado && falta.length) return semEstoque(cod, falta);
         if (aprovado) return { hint: "O cliente <strong>aprovou</strong> o orçamento " + cod + ". Pode iniciar o conserto.",
           acoes: [{ stage: "conserto", label: "Iniciar conserto" }, { action: "abrir-orc", label: "Ver orçamento" }] };
         if (orc.situacao === "recusado") return { hint: "O cliente <strong>recusou</strong> o orçamento " + cod + ". Revise o orçamento ou devolva o veículo sem fazer o serviço.",
@@ -269,6 +291,10 @@
         return { hint: "Quando o serviço terminar, toque em <strong>Marcar como pronto</strong>. Se faltar peça, use <strong>Aguardando peça</strong>.",
           acoes: [{ stage: "pronto", label: "Marcar como pronto" }, { stage: "peca", label: "Aguardando peça" }] };
       case "peca":
+        if (falta.length) return { hint: "Serviço parado esperando peça. Ainda falta no estoque: " + listaFalta(falta) +
+            ". Quando a peça chegar, registre a entrada no Controle de Peças e depois toque em <strong>Peça chegou</strong>.",
+          acoes: [{ action: "estoque", label: "Registrar entrada da peça" },
+            { stage: "conserto", label: "Peça chegou: retomar conserto", bloqueado: true, motivo: "estoque" }] };
         return { hint: "Serviço parado esperando peça. Quando ela chegar, toque em <strong>Peça chegou</strong> para retomar o conserto.",
           acoes: [{ stage: "conserto", label: "Peça chegou: retomar conserto" }] };
       case "pronto":
@@ -309,15 +335,18 @@
     }
 
     // Próxima ação (baseada na etapa gravada)
-    var info = proximo(editing, orcAtual);
+    var aguardandoConserto = ["recebido", "aprovacao", "peca"].indexOf(editing.status) !== -1 && orcAprovado(orcAtual);
+    faltaAtual = aguardandoConserto || editing.status === "peca" ? faltaPara("conserto") : [];
+    var info = proximo(editing, orcAtual, faltaAtual);
     stageHint.innerHTML = info.hint;
     stageActions.innerHTML = info.acoes.map(function (a, i) {
       var ativo = !!a.stage && escolhida === a.stage;
       var cls = a.bloqueado ? "btn--outline is-locked" : (i === 0 ? "btn--navy" : "btn--outline");
-      var icon = a.bloqueado ? ICON_LOCK : a.action ? ICON_DOC : a.stage === "peca" ? ICON_PAUSE : ICON_NEXT;
+      var icon = a.bloqueado ? ICON_LOCK : a.action === "estoque" ? ICON_BOX : a.action ? ICON_DOC : a.stage === "peca" ? ICON_PAUSE : ICON_NEXT;
       return '<button type="button" class="btn ' + cls + (ativo ? " is-selected" : "") + '"' +
         (a.stage ? ' data-stage="' + a.stage + '" aria-pressed="' + ativo + '"' : ' data-action="' + a.action + '"') +
-        (a.bloqueado ? ' aria-disabled="true" title="Bloqueado até o orçamento ser aprovado"' : "") + ">" +
+        (a.bloqueado ? ' aria-disabled="true" title="' + (a.motivo === "estoque" ? "Bloqueado: falta peça no estoque" : "Bloqueado até o orçamento ser aprovado") + '"' : "") +
+        (a.motivo ? ' data-motivo="' + a.motivo + '"' : "") + ">" +
         icon + esc(a.label) + "</button>";
     }).join("");
 
@@ -345,6 +374,13 @@
       showBlock(bloqueio);
       return;
     }
+    var falta = value !== editing.status ? faltaPara(value) : [];
+    if (falta.length) {
+      f.status.value = etapaEscolhida;
+      renderStage();
+      showBlock(msgFalta(falta));
+      return;
+    }
     stageBlock.hidden = true;
     etapaEscolhida = value;
     f.status.value = value;
@@ -357,20 +393,30 @@
     if (!validate()) return;
     var dados = readForm();
     dados.status = editing.status;
+    var falta = OS.faltaEstoque(Object.assign({}, editing, dados), orcAtual);
+    if (falta.length) { feedback.textContent = msgFalta(falta); return; }
     if (orcAtual) delete dados.valor;
+    var agora = nowLocalISO();
+    dados.adicionais.forEach(function (it) { if (!it.em) it.em = agora; });
     Object.keys(dados).forEach(function (k) { editing[k] = dados[k]; });
-    editing.atualizadaEm = nowLocalISO();
+    editing.atualizadaEm = agora;
     save();
-    location.href = action === "criar-orc"
-      ? "orcamentos.html?nova=" + encodeURIComponent(editing.os)
-      : "orcamentos.html?abrir=" + encodeURIComponent(orcAtual.codigo);
+    OS.baixarEstoque(editing, orcAtual, agora);
+    location.href = action === "estoque"
+      ? "estoque.html?entrada=" + encodeURIComponent(faltaAtual.length ? faltaAtual[0].peca.id : "")
+      : action === "criar-orc"
+        ? "orcamentos.html?nova=" + encodeURIComponent(editing.os)
+        : "orcamentos.html?abrir=" + encodeURIComponent(orcAtual.codigo);
   }
 
   stageActions.addEventListener("click", function (e) {
     var b = e.target.closest("button");
     if (!b) return;
     if (b.dataset.action) { irParaOrcamento(b.dataset.action); return; }
-    if (b.classList.contains("is-locked")) { showBlock(OS.bloqueioEtapa(editing, b.dataset.stage, orcAtual)); return; }
+    if (b.classList.contains("is-locked")) {
+      showBlock(b.dataset.motivo === "estoque" ? msgFalta(faltaPara(b.dataset.stage)) : OS.bloqueioEtapa(editing, b.dataset.stage, orcAtual));
+      return;
+    }
     // Tocar de novo no botão já escolhido desfaz
     setStage(f.status.value === b.dataset.stage ? editing.status : b.dataset.stage);
   });
@@ -402,11 +448,116 @@
   function itemVazio(it) { return !String(it.descricao || "").trim() && !(it.valor > 0); }
   function mostraItens(o) { return POS_APROVACAO.indexOf(o.status) !== -1 || (o.adicionais || []).length > 0; }
 
+  /* ---------- Estoque das peças ----------
+     Cada peça vem do Controle de Peças. Ao salvar a OS, as peças saem do estoque (e voltam se forem retiradas).
+     Sem estoque suficiente, não é possível adicionar a peça nem iniciar o conserto. */
+  function codigoOs() { return editing ? editing.os : codeEl.textContent; }
+  // OS como ficaria ao salvar agora (etapa escolhida + itens da tela)
+  function osHipotetica(status) {
+    return Object.assign({}, editing || {}, { os: codigoOs(), status: status || f.status.value, adicionais: adicionais });
+  }
+  function faltaPara(status) {
+    return OS.faltaEstoque(Object.assign(osHipotetica(status), { adicionais: adicionaisLimpos() }), orcAtual);
+  }
+  function msgFalta(falta) {
+    return "Falta peça no estoque: " + OS.textoFalta(falta) + ". Registre a entrada no Controle de Peças" +
+      (orcAprovado(orcAtual) ? " ou marque Aguardando peça." : " ou ajuste a quantidade.");
+  }
+  // Quantas unidades da peça ainda podem ir para este item (estoque + o que esta OS já tirou − outros usos na OS)
+  function disponivelPara(pecaId, i, movs) {
+    movs = movs || OS.loadMov();
+    var hyp = osHipotetica();
+    var desejado = OS.consumoDesejado(hyp, orcAtual, movs)[pecaId] || 0;
+    var deste = adicionais[i] && adicionais[i].pecaId === pecaId ? Number(adicionais[i].qtd) || 0 : 0;
+    var jaSaiu = OS.consumoOs(hyp.os, movs)[pecaId] || 0;
+    return OS.saldo(pecaId, movs) + jaSaiu - (desejado - deste);
+  }
+  function linhaItem(i) { return osItemsEl.querySelector('.orc-item[data-i="' + i + '"]'); }
+
+  // Linha de informação abaixo de cada peça: código, quantidade disponível ou aviso
+  function atualizarInfos() {
+    var movs = OS.loadMov();
+    adicionais.forEach(function (it, i) {
+      var row = linhaItem(i);
+      var info = row && row.querySelector("[data-info]");
+      if (!info) return;
+      var qtdEl = row.querySelector("[data-f=qtd]");
+      info.className = "peca-pick__info";
+      if (!it.pecaId) {
+        info.textContent = it.legado ? "Peça lançada antes do controle de estoque (não sai do estoque)."
+          : "Busque pelo código ou nome e escolha a peça na lista.";
+        return;
+      }
+      var q = Number(it.qtd) || 0;
+      var disp = disponivelPara(it.pecaId, i, movs);
+      var cod = '<span class="mono">' + esc(it.codigo || "") + "</span> · ";
+      if (q > disp) {
+        info.classList.add("is-error");
+        info.innerHTML = cod + "Estoque insuficiente: " + (disp > 0 ? "só " + disp + " un " + (disp > 1 ? "disponíveis" : "disponível") : "sem estoque");
+        qtdEl.classList.add("is-invalid");
+        return;
+      }
+      if (it.salvo && it.pecaSalva === it.pecaId && q <= it.salvo) {
+        info.classList.add("is-ok");
+        info.innerHTML = cod + "Saiu do estoque";
+      } else {
+        info.innerHTML = cod + disp + " un em estoque · sai do estoque ao salvar";
+      }
+      if (q > 0) qtdEl.classList.remove("is-invalid");
+    });
+  }
+
+  function escolherPeca(i, p) {
+    var it = adicionais[i], row = linhaItem(i);
+    it.pecaId = p.id;
+    it.codigo = p.codigo;
+    it.descricao = p.descricao;
+    it.valor = Number(p.preco) || it.valor;
+    delete it.legado;
+    row.querySelector("[data-f=descricao]").value = p.descricao;
+    row.querySelector("[data-f=descricao]").classList.remove("is-invalid");
+    row.querySelector("[data-f=valor]").value = fmtValor(it.valor);
+    row.querySelector("[data-f=valor]").classList.remove("is-invalid");
+    row.querySelector("[data-sub]").textContent = brl.format(subtotal(it));
+    atualizarInfos();
+    atualizarValor();
+    var q = row.querySelector("[data-f=qtd]");
+    q.focus();
+    q.select();
+  }
+
+  function ligarBuscaPecas() {
+    osItemsEl.querySelectorAll("[data-pick]").forEach(function (wrap) {
+      var i = Number(wrap.closest(".orc-item").dataset.i);
+      window.IvanPecaPicker.attach({
+        input: wrap.querySelector("input"),
+        wrap: wrap,
+        selecionado: function () { return adicionais[i] && adicionais[i].pecaId || null; },
+        disponivel: function (p) { return disponivelPara(p.id, i); },
+        onPick: function (p) { escolherPeca(i, p); }
+      });
+    });
+  }
+
+  function celulaDescricao(it, i) {
+    if (it.tipo !== "peca") {
+      return '<input type="text" class="input" data-f="descricao" value="' + esc(it.descricao) + '" placeholder="Ex.: Troca da mangueira" aria-label="Descrição do item adicionado ' + (i + 1) + '" />';
+    }
+    return '<div class="peca-pick" data-pick>' +
+      '<svg class="icon combo__icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>' +
+      '<input type="text" class="input" data-f="descricao" value="' + esc(it.descricao) + '" placeholder="Buscar peça no estoque" aria-label="Peça do estoque, item adicionado ' + (i + 1) + '" />' +
+      '<small class="peca-pick__info" data-info></small></div>';
+  }
+
   function renderItensGroup() {
     var mostra = !!editing && (POS_APROVACAO.indexOf(f.status.value) !== -1 || adicionais.length > 0);
     itensGroup.hidden = !mostra;
     var orc = orcAprovado(orcAtual);
     itensOrcEl.hidden = !orc;
+    var consome = OS.CONSOME_ORC.indexOf(f.status.value) !== -1;
+    var notaEstoque = !consome ? "As peças saem do estoque quando o conserto começar."
+      : editing && OS.CONSOME_ORC.indexOf(editing.status) !== -1 ? "As peças já saíram do estoque."
+      : "As peças saem do estoque quando você salvar.";
     if (orc) {
       itensOrcEl.innerHTML = '<div class="itens-orc__head">' + ICON_LOCK +
           '<span>Do orçamento <strong class="mono">' + esc(orc.codigo) + "</strong>, aprovado pelo cliente</span>" +
@@ -417,12 +568,14 @@
             '<span class="mono itens-orc__qtd">' + esc(it.qtd) + " × " + esc(brl.format(Number(it.valor) || 0)) + "</span>" +
             '<span class="mono itens-orc__sub">' + esc(brl.format(subtotal(it))) + "</span></li>";
         }).join("") + "</ul>" +
-        '<p class="field-hint">Estes itens foram aprovados no orçamento. Para alterá-los, abra o orçamento.</p>';
+        '<p class="field-hint">Estes itens foram aprovados no orçamento. ' + notaEstoque + " Para alterá-los, abra o orçamento.</p>";
     }
     itensAddTitle.textContent = orc ? "Adicionados durante o conserto" : "Peças e mão de obra do serviço";
     itensAddHint.textContent = orc
       ? "Precisou de mais alguma peça ou serviço? Adicione aqui. O valor da OS é atualizado e o cliente pode ser avisado pelo WhatsApp."
       : "Adicione as peças e a mão de obra usadas. O valor é somado ao valor da OS e o cliente pode ser avisado pelo WhatsApp.";
+    itensAddHint.textContent += " As peças são escolhidas do estoque e saem dele ao salvar.";
+    atualizarInfos();
   }
 
   function renderAdicionais() {
@@ -431,18 +584,19 @@
     } else {
       osItemsEl.innerHTML = '<div class="orc-item orc-item--head" aria-hidden="true"><span>Tipo</span><span>Descrição</span><span>Qtd.</span><span>Valor unit.</span><span>Subtotal</span><span></span></div>' +
         adicionais.map(function (it, i) {
-          return '<div class="orc-item" data-i="' + i + '">' +
+          return '<div class="orc-item' + (it.tipo === "peca" ? " orc-item--peca" : "") + '" data-i="' + i + '">' +
             '<div class="select"><select class="input" data-f="tipo" aria-label="Tipo do item adicionado ' + (i + 1) + '">' +
               '<option value="peca"' + (it.tipo === "peca" ? " selected" : "") + ">Peça</option>" +
               '<option value="servico"' + (it.tipo === "servico" ? " selected" : "") + ">Mão de obra</option></select>" +
               '<svg class="icon" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></div>' +
-            '<input type="text" class="input" data-f="descricao" value="' + esc(it.descricao) + '" placeholder="' + (it.tipo === "peca" ? "Ex.: Mangueira do radiador" : "Ex.: Troca da mangueira") + '" aria-label="Descrição do item adicionado ' + (i + 1) + '" />' +
+            celulaDescricao(it, i) +
             '<input type="text" class="input" data-f="qtd" value="' + esc(it.qtd) + '" inputmode="numeric" aria-label="Quantidade do item adicionado ' + (i + 1) + '" />' +
             '<div class="input-prefix"><span>R$</span><input type="text" class="input mono" data-f="valor" value="' + esc(fmtValor(it.valor)) + '" placeholder="0,00" inputmode="numeric" aria-label="Valor unitário do item adicionado ' + (i + 1) + '" /></div>' +
             '<span class="mono orc-item__sub" data-sub>' + esc(brl.format(subtotal(it))) + "</span>" +
             '<button type="button" class="orc-item__remove" data-remove aria-label="Remover item adicionado ' + (i + 1) + '" title="Remover item">' + ICON_TRASH + "</button>" +
             "</div>";
         }).join("");
+      ligarBuscaPecas();
     }
     renderItensGroup();
     atualizarValor();
@@ -488,14 +642,21 @@
       it.valor = parseValor(e.target.value);
     } else if (campo === "descricao") {
       it.descricao = e.target.value;
+      if (it.pecaId) { delete it.pecaId; delete it.codigo; } // texto mudou: precisa escolher a peça de novo
     }
     e.target.classList.remove("is-invalid");
     row.querySelector("[data-sub]").textContent = brl.format(subtotal(it));
     atualizarValor();
+    if (campo === "qtd" || campo === "descricao") atualizarInfos();
   });
   osItemsEl.addEventListener("change", function (e) {
     var row = e.target.closest(".orc-item[data-i]");
-    if (row && e.target.dataset.f === "tipo") adicionais[row.dataset.i].tipo = e.target.value;
+    if (!row || e.target.dataset.f !== "tipo") return;
+    var it = adicionais[row.dataset.i];
+    it.tipo = e.target.value;
+    if (it.tipo !== "peca") { delete it.pecaId; delete it.codigo; delete it.legado; }
+    renderAdicionais();
+    linhaItem(row.dataset.i).querySelector("[data-f=descricao]").focus();
   });
   osItemsEl.addEventListener("click", function (e) {
     var b = e.target.closest("[data-remove]");
@@ -516,6 +677,7 @@
   function adicionaisLimpos() {
     return adicionais.filter(function (it) { return !itemVazio(it); }).map(function (it) {
       var c = { tipo: it.tipo, descricao: String(it.descricao).trim(), qtd: Number(it.qtd) || 0, valor: Number(it.valor) || 0 };
+      if (it.tipo === "peca" && it.pecaId) { c.pecaId = it.pecaId; c.codigo = it.codigo || ""; }
       if (it.em) c.em = it.em;
       return c;
     });
@@ -585,6 +747,7 @@
   });
 
   form.addEventListener("input", function (e) {
+    if (e.target.closest(".orc-item")) return; // itens: tratados no próprio campo (estoque)
     if (e.target.classList.contains("is-invalid") && e.target.value.trim()) e.target.classList.remove("is-invalid");
   });
 
@@ -616,22 +779,30 @@
 
     required.forEach(function (el) { el.classList.toggle("is-invalid", invalid.indexOf(el) !== -1); });
 
-    var itensInvalidos = [];
+    var itensInvalidos = [], semPeca = [], semEstoque = [];
+    var movs = OS.loadMov();
     osItemsEl.querySelectorAll(".orc-item[data-i]").forEach(function (row) {
-      var it = adicionais[row.dataset.i];
+      var i = Number(row.dataset.i), it = adicionais[i];
       if (itemVazio(it)) return; // linha vazia é ignorada ao salvar
       var d = row.querySelector("[data-f=descricao]"), v = row.querySelector("[data-f=valor]"), q = row.querySelector("[data-f=qtd]");
-      d.classList.toggle("is-invalid", !String(it.descricao).trim());
+      var precisaPeca = it.tipo === "peca" && !it.pecaId && !it.legado;
+      var excede = it.tipo === "peca" && it.pecaId && (Number(it.qtd) || 0) > disponivelPara(it.pecaId, i, movs);
+      d.classList.toggle("is-invalid", !String(it.descricao).trim() || precisaPeca);
       v.classList.toggle("is-invalid", !(it.valor > 0));
-      q.classList.toggle("is-invalid", !(it.qtd > 0));
+      q.classList.toggle("is-invalid", !(it.qtd > 0) || excede);
       if (!String(it.descricao).trim() || !(it.valor > 0) || !(it.qtd > 0)) itensInvalidos.push(d);
+      else if (precisaPeca) semPeca.push(d);
+      else if (excede) semEstoque.push({ el: q, it: it, disp: Math.max(0, disponivelPara(it.pecaId, i, movs)) });
     });
 
-    if (invalid.length || itensInvalidos.length) {
+    if (invalid.length || itensInvalidos.length || semPeca.length || semEstoque.length) {
       feedback.textContent = invalid.length
         ? "Confira os campos destacados: cliente, WhatsApp, veículo, placa (7 caracteres) e serviço."
-        : "Preencha descrição, quantidade e valor de cada item adicionado (ou remova o item).";
-      (invalid[0] || itensInvalidos[0]).focus();
+        : itensInvalidos.length ? "Preencha descrição, quantidade e valor de cada item adicionado (ou remova o item)."
+        : semPeca.length ? "Escolha cada peça na lista do estoque (busque pelo código ou nome). Se a peça não estiver cadastrada, cadastre-a no Controle de Peças."
+        : "Estoque insuficiente: " + semEstoque.map(function (x) { return x.it.descricao + " (pediu " + x.it.qtd + ", há " + x.disp + ")"; }).join("; ") +
+          ". Ajuste a quantidade ou registre a entrada da peça no Controle de Peças.";
+      (invalid[0] || itensInvalidos[0] || semPeca[0] || semEstoque[0].el).focus();
       return false;
     }
     feedback.textContent = "";
@@ -655,6 +826,13 @@
     if (!criada && dados.status !== editing.status) {
       var bloqueio = OS.bloqueioEtapa(editing, dados.status, orcAtual);
       if (bloqueio) { showBlock(bloqueio); return; }
+    }
+    // Peças do estoque: sem quantidade suficiente, não salva
+    var falta = OS.faltaEstoque(Object.assign({}, editing || {}, dados, { os: criada ? codeEl.textContent : editing.os }), orcAtual);
+    if (falta.length) {
+      feedback.textContent = msgFalta(falta);
+      if (!criada && dados.status !== editing.status) showBlock(msgFalta(falta));
+      return;
     }
     var novos = dados.adicionais.filter(function (it) { return !it.em; });
     novos.forEach(function (it) { it.em = agora; });
@@ -681,12 +859,15 @@
     }
 
     save();
+    var estoque = OS.baixarEstoque(ordem, orcAtual, agora);
     search.value = "";
     render(ordem.os);
     modal.close();
-    toast(criada ? ordem.os + " aberta para " + ordem.cliente + "." :
+    toast((criada ? ordem.os + " aberta para " + ordem.cliente + "." :
       ordem.os + (mudouStatus ? " agora está em: " + STATUS[ordem.status] + "." :
-        novos.length ? ": " + (novos.length === 1 ? "1 item adicionado" : novos.length + " itens adicionados") + "." : " atualizada."));
+        novos.length ? ": " + (novos.length === 1 ? "1 item adicionado" : novos.length + " itens adicionados") + "." : " atualizada.")) +
+      (estoque.saidas ? " Estoque: " + estoque.saidas + " un de peça" + (estoque.saidas > 1 ? "s" : "") + " baixada" + (estoque.saidas > 1 ? "s" : "") + "." : "") +
+      (estoque.retornos ? " Estoque: " + estoque.retornos + " un devolvida" + (estoque.retornos > 1 ? "s" : "") + "." : ""), 5000);
 
     if (f.notificar.checked) {
       var msg = criada ? msgAbertura(ordem) : msgAtualizacao(ordem, mudouStatus, novos);

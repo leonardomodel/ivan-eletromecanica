@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Controle de Peças | Oficina Ivan — Gestão interna</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <link rel="icon" href="assets/img/logo-ivan.png" />
+
+  <!-- Protótipo sem backend: sem sessão salva, volta para o login (não é segurança real) -->
+  <script>
+    if (!sessionStorage.getItem("ivan_sessao") && !localStorage.getItem("ivan_sessao")) {
+      location.replace("login.html");
+    }
+  </script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Mulish:wght@700;800&family=Radio+Canada+Big:wght@400;500;600&family=Source+Code+Pro:wght@500&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="assets/css/style.css" />
+  <link rel="stylesheet" href="assets/css/painel.css" />
+</head>
+<body class="app-page">
+
+  <div class="app">
+    <!-- ===================== MENU LATERAL ===================== -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar__brand">
+        <a href="painel.html" class="brand__logo sidebar__logo" aria-label="Painel da Oficina Ivan">
+          <img src="assets/img/logo-ivan-horizontal.png" alt="Logo Ivan Eletromecânica" />
+        </a>
+        <div class="sidebar__name">
+          <strong>Oficina Ivan</strong>
+          <span>Gestão interna</span>
+        </div>
+      </div>
+
+      <nav class="sidebar__nav" aria-label="Módulos do sistema">
+        <a href="painel.html" class="sidebar__link">
+          <svg class="icon" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/></svg>
+          Ordens de Serviço
+        </a>
+        <a href="orcamentos.html" class="sidebar__link">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 11v6M14.5 12.5c-.5-.8-1.4-1-2.5-1s-2 .6-2 1.5 1 1.3 2 1.5 2 .6 2 1.5-1 1.5-2 1.5-2-.2-2.5-1"/></svg>
+          Orçamentos
+        </a>
+        <a href="clientes.html" class="sidebar__link">
+          <svg class="icon" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.5A6.5 6.5 0 0 1 21.5 20"/></svg>
+          Clientes
+        </a>
+        <a href="veiculos.html" class="sidebar__link">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M5 17h14M5 17v2.5M19 17v2.5M3.5 12l2-5.5A2 2 0 0 1 7.4 5h9.2a2 2 0 0 1 1.9 1.5l2 5.5"/><rect x="3" y="11" width="18" height="6" rx="2"/><path d="M7 14h.01M17 14h.01"/></svg>
+          Veículos
+        </a>
+        <a href="estoque.html" class="sidebar__link is-active" aria-current="page">
+          <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 13h6"/></svg>
+          Controle de Peças
+        </a>
+      </nav>
+
+      <div class="sidebar__user">
+        <span class="sidebar__avatar" aria-hidden="true">
+          <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+        </span>
+        <div class="sidebar__user-info">
+          <strong>Ivan Oliveira</strong>
+          <span>Responsável técnico</span>
+        </div>
+        <button type="button" class="sidebar__logout" id="logout" aria-label="Sair do sistema" title="Sair do sistema">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
+        </button>
+      </div>
+    </aside>
+    <div class="sidebar-backdrop" id="sidebarBackdrop" hidden></div>
+
+    <!-- ===================== CONTEÚDO ===================== -->
+    <div class="app__main">
+      <!-- Barra superior (somente tablet/celular) -->
+      <div class="topbar">
+        <button type="button" class="topbar__menu" id="menuToggle" aria-label="Abrir menu" aria-expanded="false" aria-controls="sidebar">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+        <a href="painel.html" class="brand__logo topbar__logo" aria-label="Painel da Oficina Ivan">
+          <img src="assets/img/logo-ivan-horizontal.png" alt="Logo Ivan Eletromecânica" />
+        </a>
+      </div>
+
+      <header class="page-head">
+        <div>
+          <h1 class="page-head__title">Controle de Peças e Estoque</h1>
+          <p class="page-head__text">Gerencie entradas, saídas para Ordens de Serviço e alertas de estoque mínimo.</p>
+        </div>
+        <div class="page-head__actions">
+          <button type="button" class="btn btn--outline" id="movBtn">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4"/></svg>
+            Entrada / Saída
+          </button>
+          <button type="button" class="btn btn--red" id="newPecaBtn">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+            Cadastrar peça
+          </button>
+        </div>
+      </header>
+
+      <main class="page-body">
+        <!-- Indicadores -->
+        <section class="kpis kpis--3" aria-label="Resumo do estoque">
+          <article class="kpi">
+            <span class="kpi__label">Itens cadastrados</span>
+            <strong class="kpi__value kpi__value--navy" id="kpiItens">0</strong>
+            <span class="kpi__hint">Elétrica, injeção e mecânica</span>
+          </article>
+          <button type="button" class="kpi kpi--action" id="kpiAlertaBtn" aria-pressed="false" title="Mostrar só as peças abaixo do estoque mínimo">
+            <span class="kpi__label">Alerta de reposição</span>
+            <strong class="kpi__value kpi__value--red" id="kpiAlerta">0</strong>
+            <span class="kpi__hint kpi__hint--red">Abaixo do estoque mínimo</span>
+          </button>
+          <article class="kpi">
+            <span class="kpi__label">Valor total em estoque</span>
+            <strong class="kpi__value" id="kpiValor">R$ 0</strong>
+            <span class="kpi__hint">Custo médio atualizado</span>
+          </article>
+        </section>
+
+        <!-- Busca e filtro -->
+        <div class="est-toolbar">
+          <p class="table-hint">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M9 9l5 12 1.8-5.2L21 14z"/><path d="M7.2 2.2 8 5.1M5.1 8 2.2 7.2M14 4.1 12 6.2M6.2 12l-2.1 2"/></svg>
+            <span>Use <strong>Abrir ›</strong> para ver as movimentações da peça. Peças usadas nas OS <strong>saem do estoque automaticamente</strong>.</span>
+          </p>
+          <div class="est-toolbar__tools">
+            <button type="button" class="est-filtro" id="filtroAlerta" aria-pressed="false">
+              <svg class="icon" viewBox="0 0 24 24"><path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/></svg>
+              Só abaixo do mínimo
+            </button>
+            <div class="search">
+              <svg class="icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+              <label for="search" class="sr-only">Buscar peça</label>
+              <input type="search" id="search" class="input" placeholder="Buscar código, peça ou categoria..." autocomplete="off" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Lista de peças -->
+        <section class="table-card" aria-label="Peças em estoque">
+          <table class="os-table est-table">
+            <thead>
+              <tr>
+                <th scope="col">Código</th>
+                <th scope="col">Peça / Descrição</th>
+                <th scope="col">Categoria</th>
+                <th scope="col">Qtd / Mín.</th>
+                <th scope="col">Situação</th>
+                <th scope="col" class="num">Preço venda</th>
+                <th scope="col"><span class="sr-only">Abrir</span></th>
+              </tr>
+            </thead>
+            <tbody id="estBody"></tbody>
+          </table>
+          <p class="table-card__empty" id="estEmpty" hidden>Nenhuma peça encontrada.</p>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- ===================== PEÇA (popup: cadastrar / abrir) ===================== -->
+  <dialog class="modal modal--wide" id="pecaModal" aria-labelledby="pecaModalTitle">
+    <form class="modal__box" id="pecaForm" novalidate>
+      <header class="modal__head">
+        <div>
+          <span class="mono modal__code" id="pecaModalCode">Nova peça</span>
+          <h2 class="modal__title" id="pecaModalTitle">Cadastrar peça</h2>
+          <p class="modal__meta" id="pecaModalMeta" hidden></p>
+        </div>
+        <button type="button" class="modal__close" data-close aria-label="Fechar">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </header>
+
+      <div class="modal__body">
+        <!-- Resumo do estoque (somente peça existente) -->
+        <section class="est-resumo" id="estResumo" hidden aria-label="Estoque da peça">
+          <div class="est-resumo__qtd">
+            <span class="est-resumo__label">Em estoque</span>
+            <strong class="mono" id="resQtd">0 un</strong>
+            <span class="est-status" id="resSit">Normal</span>
+          </div>
+          <dl class="est-resumo__dados">
+            <div><dt>Estoque mínimo</dt><dd class="mono" id="resMin">0 un</dd></div>
+            <div><dt>Custo médio</dt><dd class="mono" id="resCusto">R$ 0,00</dd></div>
+            <div><dt>Valor em estoque</dt><dd class="mono" id="resValor">R$ 0,00</dd></div>
+          </dl>
+          <div class="est-resumo__acoes">
+            <button type="button" class="btn btn--navy btn--sm" data-mov="entrada">
+              <svg class="icon" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+              Registrar entrada
+            </button>
+            <button type="button" class="btn btn--outline btn--sm" data-mov="saida">
+              <svg class="icon" viewBox="0 0 24 24"><path d="M5 12h14"/></svg>
+              Registrar saída
+            </button>
+          </div>
+        </section>
+
+        <fieldset class="form-group">
+          <legend>Peça</legend>
+          <div class="form-grid est-grid">
+            <div class="field">
+              <label for="pCodigo">Código</label>
+              <input type="text" id="pCodigo" name="codigo" class="input mono" placeholder="PC-ALT-09" maxlength="14" autocapitalize="characters" autocomplete="off" required />
+              <small class="field-hint" data-so-novo>Escolha a categoria e o código é sugerido.</small>
+            </div>
+            <div class="field est-grid__desc">
+              <label for="pDescricao">Peça / descrição</label>
+              <input type="text" id="pDescricao" name="descricao" class="input" placeholder="Ex.: Regulador de voltagem Bosch 14V" required />
+            </div>
+            <div class="field">
+              <label for="pCategoria">Categoria</label>
+              <div class="select">
+                <select id="pCategoria" name="categoria" class="input" required>
+                  <option value="">Selecione...</option>
+                </select>
+                <svg class="icon" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+              </div>
+            </div>
+            <div class="field">
+              <label for="pLocal">Localização <span class="field-opt">(opcional)</span></label>
+              <input type="text" id="pLocal" name="local" class="input" placeholder="Ex.: Prateleira A2" />
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset class="form-group">
+          <legend>Estoque e preço</legend>
+          <div class="form-grid est-grid-4">
+            <div class="field">
+              <label for="pMin">Estoque mínimo</label>
+              <input type="text" id="pMin" name="min" class="input" placeholder="4" inputmode="numeric" required />
+            </div>
+            <div class="field">
+              <label for="pPreco">Preço de venda</label>
+              <div class="input-prefix"><span>R$</span><input type="text" id="pPreco" name="preco" class="input mono" placeholder="0,00" inputmode="numeric" required /></div>
+            </div>
+            <div class="field" data-so-novo>
+              <label for="pQtd">Quantidade inicial</label>
+              <input type="text" id="pQtd" name="qtd" class="input" placeholder="0" inputmode="numeric" />
+            </div>
+            <div class="field" data-so-novo>
+              <label for="pCusto">Custo unitário</label>
+              <div class="input-prefix"><span>R$</span><input type="text" id="pCusto" name="custo" class="input mono" placeholder="0,00" inputmode="numeric" /></div>
+            </div>
+          </div>
+          <p class="field-hint" id="pQtdHint" hidden>Para mudar a quantidade, use <strong>Registrar entrada</strong> ou <strong>Registrar saída</strong>: assim o histórico de movimentações fica correto.</p>
+        </fieldset>
+
+        <!-- Movimentações (somente peça existente) -->
+        <fieldset class="form-group" id="movGroup" hidden>
+          <legend>Movimentações</legend>
+          <ol class="est-movs" id="movList"></ol>
+        </fieldset>
+
+        <p class="modal__feedback" id="pecaFeedback" role="alert"></p>
+      </div>
+
+      <footer class="modal__foot">
+        <div class="modal__foot-main">
+          <button type="button" class="btn btn--outline" data-close>Cancelar</button>
+          <button type="submit" class="btn btn--red">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>
+            <span id="pecaSubmitText">Cadastrar peça</span>
+          </button>
+        </div>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- ===================== ENTRADA / SAÍDA ===================== -->
+  <dialog class="modal" id="movModal" aria-labelledby="movModalTitle">
+    <form class="modal__box" id="movForm" novalidate>
+      <header class="modal__head">
+        <div>
+          <span class="mono modal__code">Movimentação de estoque</span>
+          <h2 class="modal__title" id="movModalTitle">Entrada / Saída</h2>
+        </div>
+        <button type="button" class="modal__close" data-close aria-label="Fechar">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </header>
+
+      <div class="modal__body">
+        <fieldset class="form-group">
+          <legend>O que vai fazer?</legend>
+          <div class="status-picker" role="radiogroup" aria-label="Tipo de movimentação">
+            <label><input type="radio" name="tipo" value="entrada" checked /><span class="status-chip status-chip--pronto">Entrada (chegou peça)</span></label>
+            <label><input type="radio" name="tipo" value="saida" /><span class="status-chip status-chip--peca">Saída (venda, perda, uso)</span></label>
+          </div>
+        </fieldset>
+
+        <fieldset class="form-group">
+          <legend>Peça</legend>
+          <div class="field">
+            <label for="mPeca">Peça do estoque</label>
+            <div class="combo__box" id="mPecaBox">
+              <svg class="icon combo__icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+              <input type="text" id="mPeca" name="peca" class="input" placeholder="Buscar por código ou nome da peça" required />
+            </div>
+            <small class="field-hint" id="mPecaInfo">Comece a digitar e escolha a peça na lista.</small>
+          </div>
+          <div class="form-grid mov-grid">
+            <div class="field">
+              <label for="mQtd">Quantidade</label>
+              <input type="text" id="mQtd" name="qtd" class="input" placeholder="1" inputmode="numeric" required />
+            </div>
+            <div class="field" id="mCustoField">
+              <label for="mCusto">Custo unitário</label>
+              <div class="input-prefix"><span>R$</span><input type="text" id="mCusto" name="custo" class="input mono" placeholder="0,00" inputmode="numeric" /></div>
+            </div>
+            <div class="field">
+              <label for="mMotivo">Motivo</label>
+              <div class="select">
+                <select id="mMotivo" name="motivo" class="input"></select>
+                <svg class="icon" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+              </div>
+            </div>
+            <div class="field">
+              <label for="mObs">Nota fiscal / observação <span class="field-opt">(opcional)</span></label>
+              <input type="text" id="mObs" name="obs" class="input" placeholder="Ex.: NF 4821 · Distribuidora" />
+            </div>
+          </div>
+        </fieldset>
+
+        <p class="est-preview" id="movPreview" hidden></p>
+        <p class="field-hint mov-dica">Peças usadas em ordens de serviço não precisam ser lançadas aqui: elas saem do estoque automaticamente quando a OS é salva.</p>
+        <p class="modal__feedback" id="movFeedback" role="alert"></p>
+      </div>
+
+      <footer class="modal__foot">
+        <div class="modal__foot-main">
+          <button type="button" class="btn btn--outline" data-close>Cancelar</button>
+          <button type="submit" class="btn btn--red">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>
+            <span id="movSubmitText">Registrar entrada</span>
+          </button>
+        </div>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- Aviso rápido -->
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="assets/js/os-data.js"></script>
+  <script src="assets/js/app.js"></script>
+  <script src="assets/js/peca-picker.js"></script>
+  <script src="assets/js/estoque.js"></script>
+</body>
+</html>

@@ -245,6 +245,7 @@
     f.obs.value = o.obs || "";
     f.situacao.value = o.situacao;
     itens = JSON.parse(JSON.stringify(o.itens || []));
+    itens.forEach(function (it) { if (it.tipo === "peca" && !it.pecaId) it.legado = true; }); // lançada antes do controle de estoque
     renderItens();
 
     stageGroup.hidden = false;
@@ -260,24 +261,98 @@
   /* ---------- Itens (peças e mão de obra) ---------- */
   var ICON_TRASH = '<svg class="icon" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
 
+  /* Peças vêm do Controle de Peças. No orçamento a peça pode estar sem estoque (será comprada),
+     mas o conserto só começa com a peça em estoque. */
+  function linhaDoItem(i) { return itemsEl.querySelector('.orc-item[data-i="' + i + '"]'); }
+  function itensLimpos() {
+    return itens.map(function (it) {
+      var c = { tipo: it.tipo, descricao: String(it.descricao).trim(), qtd: it.qtd, valor: it.valor };
+      if (it.tipo === "peca" && it.pecaId) { c.pecaId = it.pecaId; c.codigo = it.codigo || ""; }
+      return c;
+    });
+  }
+  function celulaDescricao(it, i) {
+    if (it.tipo !== "peca") {
+      return '<input type="text" class="input" data-f="descricao" value="' + esc(it.descricao) + '" placeholder="Ex.: Troca da bateria e teste de carga" aria-label="Descrição do item ' + (i + 1) + '" />';
+    }
+    return '<div class="peca-pick" data-pick>' +
+      '<svg class="icon combo__icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>' +
+      '<input type="text" class="input" data-f="descricao" value="' + esc(it.descricao) + '" placeholder="Buscar peça no estoque" aria-label="Peça do estoque, item ' + (i + 1) + '" />' +
+      '<small class="peca-pick__info" data-info></small></div>';
+  }
+  function atualizarInfos() {
+    var movs = OS.loadMov(), pecas = OS.loadPecas();
+    itens.forEach(function (it, i) {
+      var row = linhaDoItem(i);
+      var info = row && row.querySelector("[data-info]");
+      if (!info) return;
+      info.className = "peca-pick__info";
+      if (!it.pecaId) {
+        info.textContent = it.legado ? "Peça lançada antes do controle de estoque." : "Busque pelo código ou nome e escolha a peça na lista.";
+        return;
+      }
+      var peca = OS.find(pecas, "id", it.pecaId);
+      var tem = Math.max(0, OS.saldo(it.pecaId, movs)), q = Number(it.qtd) || 0;
+      var cod = '<span class="mono">' + esc(peca ? peca.codigo : it.codigo || "") + "</span> · ";
+      if (q > tem) {
+        info.classList.add("is-warn");
+        info.innerHTML = cod + (tem ? "Só " + tem + " un em estoque" : "Sem estoque") + ": compre antes de iniciar o conserto";
+      } else {
+        info.innerHTML = cod + tem + " un em estoque";
+      }
+    });
+  }
+  function escolherPeca(i, peca) {
+    var it = itens[i], row = linhaDoItem(i);
+    it.pecaId = peca.id;
+    it.codigo = peca.codigo;
+    it.descricao = peca.descricao;
+    it.valor = Number(peca.preco) || it.valor;
+    delete it.legado;
+    row.querySelector("[data-f=descricao]").value = peca.descricao;
+    row.querySelector("[data-f=descricao]").classList.remove("is-invalid");
+    row.querySelector("[data-f=valor]").value = fmtValor(it.valor);
+    row.querySelector("[data-f=valor]").classList.remove("is-invalid");
+    row.querySelector("[data-sub]").textContent = brl.format((Number(it.qtd) || 0) * (Number(it.valor) || 0));
+    atualizarInfos();
+    renderTotais();
+    var q = row.querySelector("[data-f=qtd]");
+    q.focus();
+    q.select();
+  }
+  function ligarBuscaPecas() {
+    itemsEl.querySelectorAll("[data-pick]").forEach(function (wrap) {
+      var i = Number(wrap.closest(".orc-item").dataset.i);
+      window.IvanPecaPicker.attach({
+        input: wrap.querySelector("input"),
+        wrap: wrap,
+        permitirSemEstoque: true,
+        selecionado: function () { return itens[i] && itens[i].pecaId || null; },
+        onPick: function (peca) { escolherPeca(i, peca); }
+      });
+    });
+  }
+
   function renderItens() {
     if (!itens.length) {
       itemsEl.innerHTML = '<p class="orc-items__empty">Nenhum item ainda. Adicione as peças e a mão de obra do serviço.</p>';
     } else {
       itemsEl.innerHTML = '<div class="orc-item orc-item--head" aria-hidden="true"><span>Tipo</span><span>Descrição</span><span>Qtd.</span><span>Valor unit.</span><span>Subtotal</span><span></span></div>' +
         itens.map(function (it, i) {
-          return '<div class="orc-item" data-i="' + i + '">' +
+          return '<div class="orc-item' + (it.tipo === "peca" ? " orc-item--peca" : "") + '" data-i="' + i + '">' +
             '<div class="select"><select class="input" data-f="tipo" aria-label="Tipo do item ' + (i + 1) + '">' +
               '<option value="peca"' + (it.tipo === "peca" ? " selected" : "") + ">Peça</option>" +
               '<option value="servico"' + (it.tipo === "servico" ? " selected" : "") + ">Mão de obra</option></select>" +
               '<svg class="icon" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></div>' +
-            '<input type="text" class="input" data-f="descricao" value="' + esc(it.descricao) + '" placeholder="' + (it.tipo === "peca" ? "Ex.: Bateria 60Ah" : "Ex.: Troca da bateria e teste de carga") + '" aria-label="Descrição do item ' + (i + 1) + '" />' +
+            celulaDescricao(it, i) +
             '<input type="text" class="input" data-f="qtd" value="' + esc(it.qtd) + '" inputmode="numeric" aria-label="Quantidade do item ' + (i + 1) + '" />' +
             '<div class="input-prefix"><span>R$</span><input type="text" class="input mono" data-f="valor" value="' + esc(fmtValor(it.valor)) + '" placeholder="0,00" inputmode="numeric" aria-label="Valor unitário do item ' + (i + 1) + '" /></div>' +
             '<span class="mono orc-item__sub" data-sub>' + esc(brl.format((Number(it.qtd) || 0) * (Number(it.valor) || 0))) + "</span>" +
             '<button type="button" class="orc-item__remove" data-remove aria-label="Remover item ' + (i + 1) + '" title="Remover item">' + ICON_TRASH + "</button>" +
             "</div>";
         }).join("");
+      ligarBuscaPecas();
+      atualizarInfos();
     }
     renderTotais();
   }
@@ -307,14 +382,21 @@
       it.valor = parseValor(e.target.value);
     } else if (campo === "descricao") {
       it.descricao = e.target.value;
+      if (it.pecaId) { delete it.pecaId; delete it.codigo; } // texto mudou: precisa escolher a peça de novo
     }
     e.target.classList.remove("is-invalid");
     row.querySelector("[data-sub]").textContent = brl.format((Number(it.qtd) || 0) * (Number(it.valor) || 0));
     renderTotais();
+    if (campo === "qtd" || campo === "descricao") atualizarInfos();
   });
   itemsEl.addEventListener("change", function (e) {
     var row = e.target.closest(".orc-item[data-i]");
-    if (row && e.target.dataset.f === "tipo") { itens[row.dataset.i].tipo = e.target.value; renderTotais(); }
+    if (!row || e.target.dataset.f !== "tipo") return;
+    var it = itens[row.dataset.i];
+    it.tipo = e.target.value;
+    if (it.tipo !== "peca") { delete it.pecaId; delete it.codigo; delete it.legado; }
+    renderItens();
+    linhaDoItem(row.dataset.i).querySelector("[data-f=descricao]").focus();
   });
   itemsEl.addEventListener("click", function (e) {
     var b = e.target.closest("[data-remove]");
@@ -443,21 +525,24 @@
     if (f.placa.value && f.placa.value.replace(/\W/g, "").length !== 7) invalid.push(f.placa);
     required.forEach(function (el) { el.classList.toggle("is-invalid", invalid.indexOf(el) !== -1); });
 
-    var itensInvalidos = [];
+    var itensInvalidos = [], semPeca = [];
     itemsEl.querySelectorAll(".orc-item[data-i]").forEach(function (row) {
       var it = itens[row.dataset.i];
       var d = row.querySelector("[data-f=descricao]"), v = row.querySelector("[data-f=valor]"), q = row.querySelector("[data-f=qtd]");
-      d.classList.toggle("is-invalid", !it.descricao.trim());
+      var precisaPeca = it.tipo === "peca" && !it.pecaId && !it.legado;
+      d.classList.toggle("is-invalid", !it.descricao.trim() || precisaPeca);
       v.classList.toggle("is-invalid", !(it.valor > 0));
       q.classList.toggle("is-invalid", !(it.qtd > 0));
       if (!it.descricao.trim() || !(it.valor > 0) || !(it.qtd > 0)) itensInvalidos.push(d);
+      else if (precisaPeca) semPeca.push(d);
     });
 
-    if (invalid.length || itensInvalidos.length || !itens.length) {
+    if (invalid.length || itensInvalidos.length || semPeca.length || !itens.length) {
       feedback.textContent = !itens.length ? "Adicione pelo menos uma peça ou mão de obra."
         : invalid.length ? "Confira os campos destacados: cliente, WhatsApp, veículo, placa (7 caracteres), validade e serviço."
-        : "Preencha descrição, quantidade e valor de cada item (ou remova os itens vazios).";
-      (invalid[0] || itensInvalidos[0] || itemsEl).focus();
+        : itensInvalidos.length ? "Preencha descrição, quantidade e valor de cada item (ou remova os itens vazios)."
+        : "Escolha cada peça na lista do estoque (busque pelo código ou nome). Se a peça não estiver cadastrada, cadastre-a no Controle de Peças.";
+      (invalid[0] || itensInvalidos[0] || semPeca[0] || itemsEl).focus();
       return false;
     }
     feedback.textContent = "";
@@ -479,6 +564,7 @@
     }
     os.atualizadaEm = agora;
     OS.save(ordens);
+    OS.baixarEstoque(os, orc, agora); // OS em conserto: peças do orçamento saem (ou voltam) do estoque
   }
 
   // Grava o formulário. Retorna o orçamento salvo (ou null se inválido).
@@ -489,9 +575,20 @@
       cliente: f.cliente.value.trim(), whatsapp: f.whatsapp.value.trim(), veiculo: f.veiculo.value.trim(),
       placa: f.placa.value, ano: f.ano.value, validade: f.validade.value, servico: f.servico.value,
       obs: f.obs.value.trim(),
-      itens: itens.map(function (it) { return { tipo: it.tipo, descricao: it.descricao.trim(), qtd: it.qtd, valor: it.valor }; })
+      itens: itensLimpos()
     };
     var criado = !editing, orc, mudou = false;
+
+    // OS ligada já em conserto: as peças do orçamento saem do estoque, então precisa haver estoque
+    var osLigada = editing && editing.os ? OS.find(OS.load(), "os", editing.os) : null;
+    if (osLigada) {
+      var falta = OS.faltaEstoque(osLigada, Object.assign({}, editing, dados, { situacao: f.situacao.value }));
+      if (falta.length) {
+        feedback.textContent = "A " + osLigada.os + " está em " + OS.STATUS[osLigada.status].toLowerCase() +
+          " e as peças saem do estoque. Falta: " + OS.textoFalta(falta) + ". Registre a entrada no Controle de Peças ou ajuste os itens.";
+        return null;
+      }
+    }
 
     if (criado) {
       orc = dados;
@@ -551,7 +648,7 @@
       cliente: f.cliente.value.trim(), whatsapp: f.whatsapp.value.trim(), veiculo: f.veiculo.value.trim(),
       placa: f.placa.value, ano: f.ano.value, validade: f.validade.value, servico: f.servico.value,
       obs: f.obs.value.trim(), situacao: f.situacao.value,
-      itens: itens.map(function (it) { return { tipo: it.tipo, descricao: String(it.descricao).trim(), qtd: it.qtd, valor: it.valor }; })
+      itens: itensLimpos()
     });
   }
   function pdfFileName(o) { return o.codigo + " - " + o.placa + ".pdf"; }

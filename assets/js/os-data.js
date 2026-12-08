@@ -58,17 +58,22 @@ window.IvanOS = (function () {
       criadaEm: "2026-12-02T09:00:00", historico: [hist("recebido", "2026-12-02T09:00:00"), hist("diagnostico", "2026-12-02T10:30:00"), hist("aprovacao", "2026-12-02T15:00:00"), hist("conserto", "2026-12-05T08:30:00")] }
   ];
 
-  function item(tipo, descricao, qtd, valor) { return { tipo: tipo, descricao: descricao, qtd: qtd, valor: valor }; }
+  // pecaId: peça do estoque (somente para tipo "peca")
+  function item(tipo, descricao, qtd, valor, pecaId) {
+    var it = { tipo: tipo, descricao: descricao, qtd: qtd, valor: valor };
+    if (pecaId) it.pecaId = pecaId;
+    return it;
+  }
 
   var ORC_EXEMPLOS = [
     { codigo: "ORC-0198", cliente: "Paulo Henrique", whatsapp: "(45) 99955-2101", veiculo: "Ford Ka", ano: "2016", placa: "MCR-2B19",
       servico: "Carga e partida", validade: "2026-12-13", situacao: "aguardando", os: null, criadoEm: "2026-12-06T10:20:00",
       obs: "Cliente relata dificuldade na partida pela manhã.",
-      itens: [item("peca", "Bateria 60Ah", 1, 420), item("servico", "Teste de alternador", 1, 120)] },
+      itens: [item("peca", "Bateria 60Ah", 1, 420, "PEC-0009"), item("servico", "Teste de alternador", 1, 120)] },
     { codigo: "ORC-0197", cliente: "Ana Paula Lima", whatsapp: "(45) 99821-4433", veiculo: "Hyundai HB20", ano: "2019", placa: "ABC-8F40",
       servico: "Motor e transmissão", validade: "2026-12-12", situacao: "aprovado", os: "OS-2026-0408", criadoEm: "2026-12-02T14:40:00", aprovadoEm: "2026-12-04T18:10:00",
       obs: "",
-      itens: [item("peca", "Kit correia dentada", 1, 520), item("peca", "Bomba d'água", 1, 340), item("servico", "Instalação", 1, 320)] },
+      itens: [item("peca", "Kit correia dentada", 1, 520, "PEC-0008"), item("peca", "Bomba d'água", 1, 340, "PEC-0007"), item("servico", "Instalação", 1, 320)] },
     { codigo: "ORC-0196", cliente: "Eduardo Klein", whatsapp: "(45) 99877-6540", veiculo: "Toyota Hilux", ano: "2021", placa: "KLM-5D11",
       servico: "Injeção eletrônica", validade: "2026-12-11", situacao: "aguardando", os: null, criadoEm: "2026-12-04T16:00:00",
       obs: "Pedido feito pelo site.",
@@ -126,7 +131,22 @@ window.IvanOS = (function () {
 
   function load() { return loadKey(OS_KEY, EXEMPLOS, "os"); }
   function save(list) { localStorage.setItem(OS_KEY, JSON.stringify(list)); }
-  function loadOrc() { return loadKey(ORC_KEY, ORC_EXEMPLOS, "codigo"); }
+  function loadOrc() {
+    var lista = loadKey(ORC_KEY, ORC_EXEMPLOS, "codigo");
+    // Orçamentos de exemplo gravados antes do estoque: liga as peças ao cadastro de peças
+    lista.forEach(function (o) {
+      var mapa = VINCULO_EXEMPLOS[o.codigo];
+      if (!mapa) return;
+      (o.itens || []).forEach(function (it) {
+        if (it.tipo === "peca" && !it.pecaId && mapa[it.descricao]) it.pecaId = mapa[it.descricao];
+      });
+    });
+    return lista;
+  }
+  var VINCULO_EXEMPLOS = {
+    "ORC-0198": { "Bateria 60Ah": "PEC-0009" },
+    "ORC-0197": { "Kit correia dentada": "PEC-0008", "Bomba d'água": "PEC-0007" }
+  };
   function saveOrc(list) { localStorage.setItem(ORC_KEY, JSON.stringify(list)); }
   function loadCli() { return loadKey(CLI_KEY, CLI_EXEMPLOS, "id"); }
   function saveCli(list) { localStorage.setItem(CLI_KEY, JSON.stringify(list)); }
@@ -306,6 +326,202 @@ window.IvanOS = (function () {
     return c;
   }
 
+  /* =========================================================
+     Estoque de peças
+     A quantidade em estoque é a soma das movimentações (entradas − saídas): o saldo nunca fica
+     diferente do histórico. Peças usadas numa OS saem do estoque ao salvar a OS e voltam se forem retiradas.
+     ========================================================= */
+  var PECA_KEY = "ivan_pecas";
+  var MOV_KEY = "ivan_mov";
+
+  var CATEGORIAS = ["Carga e partida", "Injeção eletrônica", "Freios", "Motor e transmissão", "Suspensão",
+    "Arrefecimento", "Elétrica e iluminação", "Filtros e lubrificantes", "Outros"];
+  var SITUACAO_ESTOQUE = { zero: "Sem estoque", critico: "Crítico", baixo: "Estoque baixo", normal: "Normal" };
+  var MOTIVOS = {
+    entrada: { compra: "Compra / nota fiscal", devolucao: "Devolução de cliente", ajuste: "Ajuste de inventário", retorno: "Retorno de OS" },
+    saida: { venda: "Venda no balcão", perda: "Perda ou avaria", uso: "Uso interno da oficina", ajuste: "Ajuste de inventário", os: "Usada em OS" }
+  };
+  // Etapas em que as peças do orçamento aprovado já estão no veículo (saem do estoque)
+  var CONSOME_ORC = ["conserto", "pronto", "entregue"];
+
+  function peca(id, codigo, descricao, categoria, min, preco, local) {
+    return { id: id, codigo: codigo, descricao: descricao, categoria: categoria, min: min, preco: preco, local: local || "", criadoEm: "2026-09-01T08:00:00" };
+  }
+  var PECA_EXEMPLOS = [
+    peca("PEC-0012", "PC-ALT-09", "Regulador de voltagem Bosch 14V", "Carga e partida", 4, 185, "Prateleira A2"),
+    peca("PEC-0011", "PC-INJ-14", "Jogo de velas NGK Iridium (4 un)", "Injeção eletrônica", 5, 210, "Prateleira B1"),
+    peca("PEC-0010", "PC-FR-24", "Jogo de pastilha de freio dianteira", "Freios", 4, 160, "Prateleira C3"),
+    peca("PEC-0009", "PC-BAT-60", "Bateria Moura 60Ah 12V", "Carga e partida", 3, 490, "Depósito"),
+    peca("PEC-0008", "PC-COR-11", "Kit correia dentada Hyundai HB20 1.0", "Motor e transmissão", 2, 520, "Prateleira D1"),
+    peca("PEC-0007", "PC-BOM-07", "Bomba d'água Hyundai HB20 1.0", "Arrefecimento", 2, 340, "Prateleira D2"),
+    peca("PEC-0006", "PC-MP-03", "Kit reparo motor de partida (escovas)", "Carga e partida", 2, 145, "Prateleira A3"),
+    peca("PEC-0005", "PC-OL-51", "Óleo 5W30 sintético (1 litro)", "Filtros e lubrificantes", 20, 52, "Prateleira E1"),
+    peca("PEC-0004", "PC-FO-12", "Filtro de óleo Tecfil PSL 55", "Filtros e lubrificantes", 6, 38, "Prateleira E2")
+  ];
+
+  function mov(id, pecaId, tipo, qtd, custo, motivo, em, os, obs) {
+    return { id: id, pecaId: pecaId, tipo: tipo, qtd: qtd, custo: custo || 0, motivo: motivo, em: em, os: os || null, obs: obs || "" };
+  }
+  var NF = "NF 4821 · Distribuidora Oeste Peças";
+  var MOV_EXEMPLOS = [
+    mov("MOV-0001", "PEC-0006", "entrada", 2, 96, "compra", "2026-09-15T09:00:00", null, "NF 4390 · Auto Peças Rondon"),
+    mov("MOV-0002", "PEC-0009", "entrada", 4, 345, "compra", "2026-10-02T10:30:00", null, "NF 4512 · Moura Baterias"),
+    mov("MOV-0003", "PEC-0012", "entrada", 6, 112, "compra", "2026-10-14T08:40:00", null, NF),
+    mov("MOV-0004", "PEC-0011", "entrada", 10, 128, "compra", "2026-10-20T14:10:00", null, NF),
+    mov("MOV-0005", "PEC-0009", "saida", 2, 0, "venda", "2026-10-29T16:20:00"),
+    mov("MOV-0006", "PEC-0005", "entrada", 48, 31, "compra", "2026-11-01T09:15:00", null, "NF 4702 · Lubrificantes Paraná"),
+    mov("MOV-0007", "PEC-0004", "entrada", 20, 19, "compra", "2026-11-01T09:15:00", null, "NF 4702 · Lubrificantes Paraná"),
+    mov("MOV-0008", "PEC-0010", "entrada", 12, 88, "compra", "2026-11-03T11:00:00", null, NF),
+    mov("MOV-0009", "PEC-0012", "saida", 2, 0, "venda", "2026-11-08T15:45:00"),
+    mov("MOV-0010", "PEC-0008", "entrada", 3, 330, "compra", "2026-11-12T10:00:00", null, "NF 4755 · Hyundai Peças Cascavel"),
+    mov("MOV-0011", "PEC-0007", "entrada", 2, 215, "compra", "2026-11-12T10:00:00", null, "NF 4755 · Hyundai Peças Cascavel"),
+    mov("MOV-0012", "PEC-0009", "saida", 1, 0, "venda", "2026-11-18T08:30:00"),
+    mov("MOV-0013", "PEC-0010", "saida", 1, 0, "venda", "2026-11-21T17:10:00"),
+    mov("MOV-0014", "PEC-0006", "saida", 2, 0, "venda", "2026-11-25T11:20:00"),
+    mov("MOV-0015", "PEC-0012", "saida", 2, 0, "venda", "2026-11-27T09:50:00"),
+    mov("MOV-0016", "PEC-0005", "saida", 12, 0, "venda", "2026-11-29T10:00:00"),
+    mov("MOV-0017", "PEC-0004", "saida", 6, 0, "venda", "2026-11-29T10:00:00"),
+    mov("MOV-0018", "PEC-0011", "saida", 1, 0, "venda", "2026-11-30T16:00:00"),
+    mov("MOV-0019", "PEC-0008", "saida", 1, 0, "os", "2026-12-05T08:30:00", "OS-2026-0408"),
+    mov("MOV-0020", "PEC-0007", "saida", 1, 0, "os", "2026-12-05T08:30:00", "OS-2026-0408")
+  ];
+
+  function loadPecas() { return loadKey(PECA_KEY, PECA_EXEMPLOS, "id"); }
+  function savePecas(list) { localStorage.setItem(PECA_KEY, JSON.stringify(list)); }
+  function loadMov() { return loadKey(MOV_KEY, MOV_EXEMPLOS, "id"); }
+  function saveMov(list) { localStorage.setItem(MOV_KEY, JSON.stringify(list)); }
+  function nextPecaId(list) {
+    var max = list.reduce(function (m, p) { return Math.max(m, parseInt(String(p.id).split("-")[1], 10) || 0); }, 0);
+    return "PEC-" + String(max + 1).padStart(4, "0");
+  }
+  function nextMovId(list) {
+    var max = list.reduce(function (m, x) { return Math.max(m, parseInt(String(x.id).split("-")[1], 10) || 0); }, 0);
+    return "MOV-" + String(max + 1).padStart(4, "0");
+  }
+  function normCodigo(v) { return String(v || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); }
+  function pecaPorCodigo(codigo, pecas) {
+    var c = normCodigo(codigo);
+    return c ? (pecas || loadPecas()).filter(function (p) { return normCodigo(p.codigo) === c; })[0] || null : null;
+  }
+
+  // Movimentações de uma peça, da mais antiga para a mais recente
+  function movsDaPeca(pecaId, movs) {
+    return (movs || loadMov()).filter(function (m) { return m.pecaId === pecaId; }).sort(function (a, b) {
+      return String(a.em).localeCompare(String(b.em)) || String(a.id).localeCompare(String(b.id));
+    });
+  }
+  function saldo(pecaId, movs) {
+    return (movs || loadMov()).reduce(function (t, m) {
+      return m.pecaId !== pecaId ? t : t + (m.tipo === "entrada" ? 1 : -1) * (Number(m.qtd) || 0);
+    }, 0);
+  }
+  // Custo médio ponderado: cada entrada com custo recalcula a média
+  function custoMedio(pecaId, movs) {
+    var qtd = 0, custo = 0;
+    movsDaPeca(pecaId, movs).forEach(function (m) {
+      var q = Number(m.qtd) || 0;
+      if (m.tipo === "entrada") {
+        var c = Number(m.custo) > 0 ? Number(m.custo) : custo;
+        custo = qtd + q > 0 ? (Math.max(qtd, 0) * custo + q * c) / (Math.max(qtd, 0) + q) : c;
+        qtd += q;
+      } else {
+        qtd -= q;
+      }
+    });
+    return Math.round(custo * 100) / 100;
+  }
+  // Situação da peça: sem estoque, crítico (menos da metade do mínimo), baixo (abaixo do mínimo) ou normal
+  function situacaoEstoque(qtd, min) {
+    min = Number(min) || 0;
+    if (qtd <= 0) return "zero";
+    if (qtd < min / 2) return "critico";
+    if (qtd < min) return "baixo";
+    return "normal";
+  }
+
+  // Registra uma movimentação (entrada ou saída). Retorna a movimentação gravada.
+  function registrarMov(dados) {
+    var movs = loadMov();
+    var m = mov(nextMovId(movs), dados.pecaId, dados.tipo, Number(dados.qtd) || 0, Number(dados.custo) || 0,
+      dados.motivo, dados.em, dados.os, dados.obs);
+    movs.unshift(m);
+    saveMov(movs);
+    return m;
+  }
+
+  /* ---------- Peças nas OS ---------- */
+  function somarPecas(destino, itens) {
+    (itens || []).forEach(function (it) {
+      if (it.tipo === "peca" && it.pecaId) destino[it.pecaId] = (destino[it.pecaId] || 0) + (Number(it.qtd) || 0);
+    });
+    return destino;
+  }
+  // Quanto de cada peça já saiu do estoque para a OS (saídas − retornos)
+  function consumoOs(osCode, movs) {
+    var r = {};
+    if (!osCode) return r;
+    (movs || loadMov()).forEach(function (m) {
+      if (m.os !== osCode) return;
+      r[m.pecaId] = (r[m.pecaId] || 0) + (m.tipo === "saida" ? 1 : -1) * (Number(m.qtd) || 0);
+    });
+    return r;
+  }
+  /* Quanto de cada peça a OS deve ter usado:
+     peças adicionadas na OS + peças do orçamento aprovado a partir do conserto.
+     Em "Aguardando peça" as peças do orçamento que já saíram continuam fora (nada sai nem volta). */
+  function consumoDesejado(os, orc, movs) {
+    var d = somarPecas({}, os.adicionais);
+    var aprovado = orc && orc.situacao === "aprovado" ? orc : null;
+    if (!aprovado) return d;
+    var doOrc = somarPecas({}, aprovado.itens);
+    if (CONSOME_ORC.indexOf(os.status) !== -1) {
+      Object.keys(doOrc).forEach(function (id) { d[id] = (d[id] || 0) + doOrc[id]; });
+    } else if (os.status === "peca") {
+      var atual = consumoOs(os.os, movs);
+      Object.keys(doOrc).forEach(function (id) {
+        var jaSaiu = Math.max(0, (atual[id] || 0) - (d[id] || 0));
+        d[id] = (d[id] || 0) + Math.min(doOrc[id], jaSaiu);
+      });
+    }
+    return d;
+  }
+  // Diferença entre o que a OS deve usar e o que já saiu: positivo = vai sair, negativo = volta ao estoque
+  function diferencaEstoque(os, orc, movs) {
+    movs = movs || loadMov();
+    var desejado = consumoDesejado(os, orc, movs), atual = consumoOs(os.os, movs);
+    var ids = Object.keys(desejado).concat(Object.keys(atual).filter(function (id) { return !(id in desejado); }));
+    return ids.map(function (id) { return { pecaId: id, delta: (desejado[id] || 0) - (atual[id] || 0), total: desejado[id] || 0 }; })
+      .filter(function (x) { return x.delta !== 0; });
+  }
+  /* Peças sem estoque suficiente para salvar a OS como está. Lista vazia = pode salvar. */
+  function faltaEstoque(os, orc) {
+    var movs = loadMov(), pecas = loadPecas();
+    return diferencaEstoque(os, orc, movs).filter(function (x) { return x.delta > 0; }).map(function (x) {
+      var p = find(pecas, "id", x.pecaId);
+      var tem = saldo(x.pecaId, movs);
+      return tem >= x.delta || !p ? null : { peca: p, precisa: x.delta, disponivel: Math.max(0, tem) };
+    }).filter(Boolean);
+  }
+  function textoFalta(falta) {
+    return falta.map(function (x) {
+      return x.peca.descricao + " (" + x.peca.codigo + "): precisa de " + x.precisa + ", há " + x.disponivel + " em estoque";
+    }).join("; ");
+  }
+  /* Aplica no estoque as peças da OS (saídas e retornos). Chamar depois de salvar a OS. */
+  function baixarEstoque(os, orc, em) {
+    var movs = loadMov();
+    var difs = diferencaEstoque(os, orc, movs);
+    var r = { saidas: 0, retornos: 0 };
+    difs.forEach(function (x) {
+      var saida = x.delta > 0;
+      movs.unshift(mov(nextMovId(movs), x.pecaId, saida ? "saida" : "entrada", Math.abs(x.delta),
+        saida ? 0 : custoMedio(x.pecaId, movs), saida ? "os" : "retorno", em, os.os));
+      if (saida) r.saidas += x.delta; else r.retornos -= x.delta;
+    });
+    if (difs.length) saveMov(movs);
+    return r;
+  }
+
   /* Regra: a OS só passa para conserto (e etapas seguintes) com o orçamento aprovado.
      Retorna null se pode, ou a mensagem explicando o que falta. */
   function bloqueioEtapa(os, novaEtapa, orc) {
@@ -325,6 +541,13 @@ window.IvanOS = (function () {
     clienteDe: clienteDe, ordensDoCliente: ordensDoCliente, veiculosDoCliente: veiculosDoCliente,
     veiculoPorPlaca: veiculoPorPlaca, ordensDoVeiculo: ordensDoVeiculo, kmAtual: kmAtual, orcDaOs: orcDaOs,
     revisaoProxima: revisaoProxima, registrarVeiculo: registrarVeiculo, registrarCliente: registrarCliente,
-    somaItens: somaItens, totalOrc: totalOrc, totalAdicionais: totalAdicionais, orcVencido: orcVencido, bloqueioEtapa: bloqueioEtapa, eventosOrc: eventosOrc
+    somaItens: somaItens, totalOrc: totalOrc, totalAdicionais: totalAdicionais, orcVencido: orcVencido, bloqueioEtapa: bloqueioEtapa, eventosOrc: eventosOrc,
+    // Estoque
+    CATEGORIAS: CATEGORIAS, SITUACAO_ESTOQUE: SITUACAO_ESTOQUE, MOTIVOS: MOTIVOS, CONSOME_ORC: CONSOME_ORC,
+    PECA_EXEMPLOS: PECA_EXEMPLOS, MOV_EXEMPLOS: MOV_EXEMPLOS,
+    loadPecas: loadPecas, savePecas: savePecas, loadMov: loadMov, saveMov: saveMov, nextPecaId: nextPecaId,
+    normCodigo: normCodigo, pecaPorCodigo: pecaPorCodigo, movsDaPeca: movsDaPeca, saldo: saldo, custoMedio: custoMedio,
+    situacaoEstoque: situacaoEstoque, registrarMov: registrarMov, consumoOs: consumoOs, consumoDesejado: consumoDesejado,
+    faltaEstoque: faltaEstoque, textoFalta: textoFalta, baixarEstoque: baixarEstoque
   };
 })();
