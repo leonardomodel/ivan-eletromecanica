@@ -20,8 +20,7 @@
   function foneWhats(fone) { return "55" + OS.soDigitos(fone); }
 
   /* =========================================================
-     Indicadores
-     Protótipo: base da oficina antes do sistema + dados salvos aqui. TODO: trocar pelos totais da API.
+     Indicadores: veículos atendidos antes do sistema + cadastros salvos aqui
      ========================================================= */
   var BASE = { total: 407, patio: 7, revisoes: 6 };
 

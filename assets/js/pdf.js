@@ -46,8 +46,7 @@ window.IvanPDF = (function () {
     var h = host();
     h.innerHTML = html;
     var el = h.firstElementChild;
-    // O reset do site usa img{display:block}; o html2canvas mede a linha de base do texto com uma
-    // <img> inserida direto no body e, com isso, desenhava todo o texto deslocado para baixo.
+    // Ajuste de alinhamento do texto no PDF (ver .is-rendering-pdf em painel.css)
     document.documentElement.classList.add("is-rendering-pdf");
     function cleanup() {
       h.innerHTML = "";

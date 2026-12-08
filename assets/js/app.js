@@ -1,5 +1,4 @@
-/* Estrutura comum da gestão interna (painel de OS e orçamentos):
-   aviso rápido, menu lateral em gaveta, módulos em desenvolvimento e sair. */
+/* Estrutura comum da gestão interna: aviso rápido, menu lateral, usuário conectado e sair. */
 window.IvanApp = (function () {
   "use strict";
 
@@ -29,19 +28,15 @@ window.IvanApp = (function () {
   document.addEventListener("keydown", function (e) { if (e.key === "Escape") setMenu(false); });
   window.addEventListener("resize", function () { if (window.innerWidth > 1024) setMenu(false); });
 
-  document.querySelectorAll("[data-soon]").forEach(function (a) {
-    a.addEventListener("click", function (e) {
-      e.preventDefault();
-      setMenu(false);
-      toast("Módulo " + a.textContent.trim() + " em desenvolvimento.");
-    });
-  });
-
-  document.getElementById("logout").addEventListener("click", function () {
-    sessionStorage.removeItem("ivan_sessao");
-    localStorage.removeItem("ivan_sessao");
-    location.href = "login.html";
-  });
+  /* ---------- Usuário conectado ---------- */
+  var Acesso = window.IvanAcesso;
+  var eu = Acesso && Acesso.usuario;
+  if (eu) {
+    var info = document.querySelector(".sidebar__user-info");
+    info.querySelector("strong").textContent = eu.nome;
+    info.querySelector("span").textContent = eu.cargo || Acesso.PERFIS[eu.perfil].rotulo;
+  }
+  document.getElementById("logout").addEventListener("click", function () { Acesso.sair(); });
 
   /* ---------- Utilitários ---------- */
   var brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });

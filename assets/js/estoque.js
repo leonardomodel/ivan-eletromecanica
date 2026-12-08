@@ -26,8 +26,7 @@
   }
 
   /* =========================================================
-     Indicadores
-     Protótipo: base da oficina antes do sistema + peças salvas aqui. TODO: trocar pelos totais da API.
+     Indicadores: estoque anterior ao sistema + peças salvas aqui
      ========================================================= */
   var BASE = { itens: 177, alerta: 2, valor: 37734 };
 

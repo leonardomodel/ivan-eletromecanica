@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Usuários | Oficina Ivan — Gestão interna</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <link rel="icon" href="assets/img/logo-ivan.png" />
+
+  <script src="assets/js/acesso.js" data-tela="usuarios"></script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Mulish:wght@700;800&family=Radio+Canada+Big:wght@400;500;600&family=Source+Code+Pro:wght@500&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="assets/css/style.css" />
+  <link rel="stylesheet" href="assets/css/painel.css" />
+</head>
+<body class="app-page">
+
+  <div class="app">
+    <!-- ===================== MENU LATERAL ===================== -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar__brand">
+        <a href="painel.html" class="brand__logo sidebar__logo" aria-label="Painel da Oficina Ivan">
+          <img src="assets/img/logo-ivan-horizontal.png" alt="Logo Ivan Eletromecânica" />
+        </a>
+        <div class="sidebar__name">
+          <strong>Oficina Ivan</strong>
+          <span>Gestão interna</span>
+        </div>
+      </div>
+
+      <nav class="sidebar__nav" aria-label="Módulos do sistema">
+        <a href="painel.html" class="sidebar__link">
+          <svg class="icon" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/></svg>
+          Ordens de Serviço
+        </a>
+        <a href="orcamentos.html" class="sidebar__link">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 11v6M14.5 12.5c-.5-.8-1.4-1-2.5-1s-2 .6-2 1.5 1 1.3 2 1.5 2 .6 2 1.5-1 1.5-2 1.5-2-.2-2.5-1"/></svg>
+          Orçamentos
+        </a>
+        <a data-so-admin href="clientes.html" class="sidebar__link">
+          <svg class="icon" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.5A6.5 6.5 0 0 1 21.5 20"/></svg>
+          Clientes
+        </a>
+        <a data-so-admin href="veiculos.html" class="sidebar__link">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M5 17h14M5 17v2.5M19 17v2.5M3.5 12l2-5.5A2 2 0 0 1 7.4 5h9.2a2 2 0 0 1 1.9 1.5l2 5.5"/><rect x="3" y="11" width="18" height="6" rx="2"/><path d="M7 14h.01M17 14h.01"/></svg>
+          Veículos
+        </a>
+        <a data-so-admin href="estoque.html" class="sidebar__link">
+          <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 13h6"/></svg>
+          Controle de Peças
+        </a>
+        <a data-so-admin href="usuarios.html" class="sidebar__link is-active" aria-current="page">
+          <svg class="icon" viewBox="0 0 24 24"><circle cx="10" cy="8" r="4"/><path d="M3 21a7 7 0 0 1 11.3-5.5"/><circle cx="18" cy="17" r="2.5"/><path d="M18 12.5v2M18 19.5v2M13.5 17h2M20.5 17h2"/></svg>
+          Usuários
+        </a>
+      </nav>
+
+      <div class="sidebar__user">
+        <span class="sidebar__avatar" aria-hidden="true">
+          <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+        </span>
+        <div class="sidebar__user-info">
+          <strong>Ivan Oliveira</strong>
+          <span>Responsável técnico</span>
+        </div>
+        <button type="button" class="sidebar__logout" id="logout" aria-label="Sair do sistema" title="Sair do sistema">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
+        </button>
+      </div>
+    </aside>
+    <div class="sidebar-backdrop" id="sidebarBackdrop" hidden></div>
+
+    <!-- ===================== CONTEÚDO ===================== -->
+    <div class="app__main">
+      <!-- Barra superior (somente tablet/celular) -->
+      <div class="topbar">
+        <button type="button" class="topbar__menu" id="menuToggle" aria-label="Abrir menu" aria-expanded="false" aria-controls="sidebar">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+        <a href="painel.html" class="brand__logo topbar__logo" aria-label="Painel da Oficina Ivan">
+          <img src="assets/img/logo-ivan-horizontal.png" alt="Logo Ivan Eletromecânica" />
+        </a>
+      </div>
+
+      <header class="page-head">
+        <div>
+          <h1 class="page-head__title">Usuários e Acessos</h1>
+          <p class="page-head__text">Cadastre quem usa o sistema e defina o que cada pessoa pode fazer.</p>
+        </div>
+        <div class="page-head__actions">
+          <button type="button" class="btn btn--red" id="newUsuBtn">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+            Cadastrar usuário
+          </button>
+        </div>
+      </header>
+
+      <main class="page-body">
+        <!-- Indicadores -->
+        <section class="kpis kpis--3" aria-label="Resumo dos acessos">
+          <article class="kpi">
+            <span class="kpi__label">Usuários com acesso</span>
+            <strong class="kpi__value kpi__value--navy" id="kpiAtivos">0</strong>
+            <span class="kpi__hint" id="kpiBloqueados">Nenhum acesso bloqueado</span>
+          </article>
+          <article class="kpi">
+            <span class="kpi__label">Mecânicos</span>
+            <strong class="kpi__value kpi__value--warning" id="kpiMecanicos">0</strong>
+            <span class="kpi__hint">Mudam a etapa e escrevem o diagnóstico</span>
+          </article>
+          <article class="kpi">
+            <span class="kpi__label">Administradores</span>
+            <strong class="kpi__value" id="kpiAdmins">0</strong>
+            <span class="kpi__hint">Acesso completo ao sistema</span>
+          </article>
+        </section>
+
+        <!-- Lista de usuários -->
+        <p class="table-hint">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M9 9l5 12 1.8-5.2L21 14z"/><path d="M7.2 2.2 8 5.1M5.1 8 2.2 7.2M14 4.1 12 6.2M6.2 12l-2.1 2"/></svg>
+          <span>Use <strong>Abrir ›</strong> para alterar os dados, trocar a senha ou bloquear o acesso de alguém que saiu da oficina.</span>
+        </p>
+
+        <section class="table-card" aria-label="Usuários do sistema">
+          <table class="os-table usu-table">
+            <thead>
+              <tr>
+                <th scope="col">Nome / Função</th>
+                <th scope="col">Usuário</th>
+                <th scope="col">Perfil de acesso</th>
+                <th scope="col">Último acesso</th>
+                <th scope="col">Situação</th>
+                <th scope="col"><span class="sr-only">Abrir</span></th>
+              </tr>
+            </thead>
+            <tbody id="usuBody"></tbody>
+          </table>
+          <p class="table-card__empty" id="usuEmpty" hidden>Nenhum usuário cadastrado.</p>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- ===================== USUÁRIO (popup: cadastrar / abrir) ===================== -->
+  <dialog class="modal" id="usuModal" aria-labelledby="usuModalTitle">
+    <form class="modal__box" id="usuForm" novalidate>
+      <header class="modal__head">
+        <div>
+          <span class="mono modal__code" id="usuModalCode">Novo usuário</span>
+          <h2 class="modal__title" id="usuModalTitle">Cadastrar usuário</h2>
+          <p class="modal__meta" id="usuModalMeta" hidden></p>
+        </div>
+        <button type="button" class="modal__close" data-close aria-label="Fechar">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </header>
+
+      <div class="modal__body">
+        <fieldset class="form-group">
+          <legend>Dados da pessoa</legend>
+          <div class="form-grid">
+            <div class="field">
+              <label for="uNome">Nome completo</label>
+              <input type="text" id="uNome" name="nome" class="input" placeholder="Ex.: Carlos Souza" autocomplete="off" required />
+            </div>
+            <div class="field">
+              <label for="uCargo">Função na oficina <span class="field-opt">(opcional)</span></label>
+              <input type="text" id="uCargo" name="cargo" class="input" placeholder="Ex.: Mecânico eletricista" autocomplete="off" />
+            </div>
+            <div class="field">
+              <label for="uWhats">WhatsApp <span class="field-opt">(opcional)</span></label>
+              <input type="tel" id="uWhats" name="whatsapp" class="input" placeholder="(45) 99999-9999" inputmode="tel" autocomplete="off" />
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset class="form-group">
+          <legend>O que essa pessoa pode fazer?</legend>
+          <div class="perfil-opcoes" role="radiogroup" aria-label="Perfil de acesso">
+            <label class="perfil-opcao">
+              <input type="radio" name="perfil" value="mecanico" checked />
+              <span class="perfil-opcao__box">
+                <svg class="icon" viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></svg>
+                <strong>Mecânico</strong>
+                <small>Consulta as ordens de serviço e os orçamentos. Na OS, muda a etapa do serviço e escreve o diagnóstico técnico.</small>
+              </span>
+            </label>
+            <label class="perfil-opcao">
+              <input type="radio" name="perfil" value="admin" />
+              <span class="perfil-opcao__box">
+                <svg class="icon" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg>
+                <strong>Administrador</strong>
+                <small>Acesso completo: OS, orçamentos, clientes, veículos, estoque e usuários.</small>
+              </span>
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset class="form-group">
+          <legend>Acesso ao sistema</legend>
+          <div class="form-grid">
+            <div class="field">
+              <label for="uUsuario">Usuário (para entrar no sistema)</label>
+              <input type="text" id="uUsuario" name="usuario" class="input mono" placeholder="Ex.: carlos" maxlength="30" autocapitalize="none" spellcheck="false" autocomplete="off" required />
+              <small class="field-hint">Sem espaços nem acentos.</small>
+            </div>
+            <div class="field">
+              <label for="uEmail">E-mail <span class="field-opt">(opcional, também serve para entrar)</span></label>
+              <input type="email" id="uEmail" name="email" class="input" placeholder="Ex.: carlos@email.com" autocapitalize="none" spellcheck="false" autocomplete="off" />
+            </div>
+            <div class="field">
+              <label for="uSenha" id="uSenhaLabel">Senha</label>
+              <input type="password" id="uSenha" name="senha" class="input" placeholder="Mínimo de 6 caracteres" autocomplete="new-password" />
+            </div>
+            <div class="field">
+              <label for="uSenha2">Repita a senha</label>
+              <input type="password" id="uSenha2" name="senha2" class="input" placeholder="Digite a mesma senha" autocomplete="new-password" />
+            </div>
+          </div>
+          <p class="field-hint" id="uSenhaHint" hidden>Deixe a senha em branco para manter a atual. Preencha só se quiser trocar.</p>
+
+          <label class="checkbox usu-ativo" id="uAtivoWrap" hidden>
+            <input type="checkbox" name="ativo" checked />
+            <span class="checkbox__box" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+            <span>Acesso liberado <span class="field-opt">· desmarque para bloquear quem saiu da oficina (o histórico das OS continua)</span></span>
+          </label>
+        </fieldset>
+
+        <p class="modal__feedback" id="usuFeedback" role="alert"></p>
+      </div>
+
+      <footer class="modal__foot">
+        <div class="modal__foot-main">
+          <button type="button" class="btn btn--outline" data-close>Cancelar</button>
+          <button type="submit" class="btn btn--red">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>
+            <span id="usuSubmitText">Cadastrar usuário</span>
+          </button>
+        </div>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- Aviso rápido -->
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="assets/js/app.js"></script>
+  <script src="assets/js/usuarios.js"></script>
+</body>
+</html>

@@ -28,6 +28,16 @@
   var App = window.IvanApp;
   var brl = App.brl, esc = App.esc, fmtDateTime = App.fmtDateTime, nowLocalISO = App.nowLocalISO, toast = App.toast;
 
+  // Mecânico: consulta a OS, muda a etapa do serviço e escreve o diagnóstico técnico
+  var Acesso = window.IvanAcesso;
+  var somenteEtapa = !Acesso.ehAdmin();
+  function quem() { return Acesso.usuario ? Acesso.usuario.nome : ""; }
+  if (somenteEtapa) {
+    // Sem o faturamento, os indicadores ficam em 3 colunas
+    document.getElementById("kpiFaturamento").remove();
+    document.getElementById("osKpis").classList.add("kpis--3");
+  }
+
   function norm(s) {
     return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
   }
@@ -125,6 +135,15 @@
     sel.value = value || "";
   }
 
+  // Técnico responsável: usuários com acesso liberado
+  function opcoesTecnico(valor) {
+    var nomes = Acesso.load().filter(function (u) { return u.ativo; }).map(function (u) { return u.nome; });
+    if (valor && nomes.indexOf(valor) === -1 && valor !== "A definir") nomes.push(valor);
+    nomes.push("A definir");
+    f.tecnico.innerHTML = nomes.map(function (n) { return "<option>" + esc(n) + "</option>"; }).join("");
+    f.tecnico.value = valor || nomes[0];
+  }
+
   function resetForm() {
     form.reset();
     feedback.textContent = "";
@@ -132,8 +151,10 @@
   }
 
   function openNew() {
+    if (somenteEtapa) return;
     editing = null;
     resetForm();
+    opcoesTecnico(quem());
     clienteBlock.hidden = true;
     f.km.placeholder = "85.000";
     codeEl.textContent = OS.nextOsCode(ordens);
@@ -174,7 +195,7 @@
     f.placa.value = o.placa || "";
     f.km.value = o.km || "";
     setServico(o.servico);
-    f.tecnico.value = o.tecnico || "Ivan Oliveira";
+    opcoesTecnico(o.tecnico);
     f.relato.value = o.relato || "";
     f.laudo.value = o.laudo || "";
     f.previsao.value = o.previsao || "";
@@ -200,14 +221,23 @@
     pdfTools.hidden = false;
     stageGroup.hidden = false;
     stageFix.open = false;
+    modal.classList.toggle("is-leitura", somenteEtapa);
+    document.getElementById("osLeitura").hidden = !somenteEtapa;
     renderStage();
     modal.showModal();
+  }
+
+  function travarCampos() {
+    if (!somenteEtapa) return;
+    form.querySelectorAll("input, select, textarea").forEach(function (el) {
+      if (el.name !== "status" && el.name !== "notificar" && el.name !== "laudo") el.disabled = true;
+    });
   }
 
   // Etapas da OS + eventos do orçamento vinculado, em ordem de data
   function historicoCompleto(o) {
     var etapas = ((o.historico && o.historico.length) ? o.historico : [hist(o.status, o.criadaEm)])
-      .map(function (h, i) { return { tipo: "status", status: h.status, em: h.em, ordem: i }; });
+      .map(function (h, i) { return { tipo: "status", status: h.status, em: h.em, por: h.por, ordem: i }; });
     // No mesmo instante, o evento do orçamento vem antes (ex.: aprovado e logo em seguida "Gerar OS")
     var eventos = OS.eventosOrc(orcDa(o)).map(function (e, i) { e.ordem = -1000 + i; return e; });
     // Itens adicionados no conserto (um evento por vez que foram salvos)
@@ -234,7 +264,8 @@
   function renderHistory(o) {
     historyList.innerHTML = historicoCompleto(o).reverse().map(function (h) {
       return '<li class="' + (h.tipo === "orc" ? "is-orc is-orc--" + esc(h.situacao) : h.tipo === "itens" ? "is-itens" : "") + '">' + seloHistorico(h) +
-        '<time datetime="' + esc(h.em) + '">' + esc(fmtDateTime(h.em) || "—") + "</time></li>";
+        '<span class="history__quando"><time datetime="' + esc(h.em) + '">' + esc(fmtDateTime(h.em) || "—") + "</time>" +
+        (h.por ? '<span class="history__por">por ' + esc(h.por) + "</span>" : "") + "</span></li>";
     }).join("");
   }
 
@@ -266,7 +297,7 @@
   // Orçamento aprovado, mas sem peça no estoque para começar o conserto
   function semEstoque(cod, falta) {
     return { hint: "O orçamento " + cod + " foi aprovado, mas <strong>falta peça no estoque</strong>: " + listaFalta(falta) +
-        ". Marque <strong>Aguardando peça</strong> e registre a entrada quando a peça chegar.",
+        ". Marque <strong>Aguardando peça</strong> e " + (somenteEtapa ? "avise o responsável pela oficina para comprar a peça." : "registre a entrada quando a peça chegar."),
       acoes: [{ stage: "peca", label: "Aguardando peça" }, { action: "estoque", label: "Registrar entrada da peça" },
         { stage: "conserto", label: "Iniciar conserto", bloqueado: true, motivo: "estoque" }] };
   }
@@ -285,26 +316,33 @@
               acoes: [{ stage: "diagnostico", label: "Iniciar diagnóstico" }] };
       case "diagnostico":
         return orc
-          ? { hint: "O orçamento " + cod + " já foi criado. Abra o orçamento para conferir e enviar ao cliente.",
-              acoes: [{ action: "abrir-orc", label: "Abrir orçamento" }] }
-          : { hint: "Terminou o diagnóstico? Preencha o <strong>diagnóstico técnico</strong> abaixo e toque em <strong>Criar orçamento</strong> para lançar peças e mão de obra. O conserto só começa depois que o cliente aprovar.",
+          ? { hint: "O orçamento " + cod + " já foi criado. " + (somenteEtapa ? "Ele aguarda o envio ao cliente." : "Abra o orçamento para conferir e enviar ao cliente."),
+              acoes: [{ action: "abrir-orc", label: somenteEtapa ? "Ver orçamento" : "Abrir orçamento" }] }
+          : somenteEtapa
+            ? { hint: "Terminou o diagnóstico? Escreva o <strong>diagnóstico técnico</strong> abaixo, salve e avise o responsável pela oficina para criar o orçamento. O conserto só começa depois que o cliente aprovar.", acoes: [] }
+            : { hint: "Terminou o diagnóstico? Preencha o <strong>diagnóstico técnico</strong> abaixo e toque em <strong>Criar orçamento</strong> para lançar peças e mão de obra. O conserto só começa depois que o cliente aprovar.",
               acoes: [{ action: "criar-orc", label: "Criar orçamento" }] };
       case "aprovacao":
-        if (!orc) return { hint: "Esta OS ainda não tem orçamento. Crie o orçamento para enviar ao cliente.",
-          acoes: [{ action: "criar-orc", label: "Criar orçamento" }] };
+        if (!orc) return somenteEtapa
+          ? { hint: "Esta OS ainda não tem orçamento. Avise o responsável pela oficina para criar o orçamento.", acoes: [] }
+          : { hint: "Esta OS ainda não tem orçamento. Crie o orçamento para enviar ao cliente.",
+            acoes: [{ action: "criar-orc", label: "Criar orçamento" }] };
         if (aprovado && falta.length) return semEstoque(cod, falta);
         if (aprovado) return { hint: "O cliente <strong>aprovou</strong> o orçamento " + cod + ". Pode iniciar o conserto.",
           acoes: [{ stage: "conserto", label: "Iniciar conserto" }, { action: "abrir-orc", label: "Ver orçamento" }] };
         if (orc.situacao === "recusado") return { hint: "O cliente <strong>recusou</strong> o orçamento " + cod + ". Revise o orçamento ou devolva o veículo sem fazer o serviço.",
-          acoes: [{ action: "abrir-orc", label: "Revisar orçamento" }, { stage: "entregue", label: "Devolver veículo ao cliente" }] };
-        return { hint: "Aguardando o cliente aprovar o orçamento " + cod + ". Quando ele responder, registre a aprovação no orçamento. <strong>O conserto fica bloqueado até o orçamento ser aprovado.</strong>",
-          acoes: [{ action: "abrir-orc", label: "Abrir orçamento" }, { stage: "conserto", label: "Iniciar conserto", bloqueado: true }] };
+          acoes: [{ action: "abrir-orc", label: somenteEtapa ? "Ver orçamento" : "Revisar orçamento" }, { stage: "entregue", label: "Devolver veículo ao cliente" }] };
+        return { hint: "Aguardando o cliente aprovar o orçamento " + cod + ". " +
+            (somenteEtapa ? "Quando ele responder, o responsável registra a aprovação." : "Quando ele responder, registre a aprovação no orçamento.") +
+            " <strong>O conserto fica bloqueado até o orçamento ser aprovado.</strong>",
+          acoes: [{ action: "abrir-orc", label: somenteEtapa ? "Ver orçamento" : "Abrir orçamento" }, { stage: "conserto", label: "Iniciar conserto", bloqueado: true }] };
       case "conserto":
         return { hint: "Quando o serviço terminar, toque em <strong>Marcar como pronto</strong>. Se faltar peça, use <strong>Aguardando peça</strong>.",
           acoes: [{ stage: "pronto", label: "Marcar como pronto" }, { stage: "peca", label: "Aguardando peça" }] };
       case "peca":
         if (falta.length) return { hint: "Serviço parado esperando peça. Ainda falta no estoque: " + listaFalta(falta) +
-            ". Quando a peça chegar, registre a entrada no Controle de Peças e depois toque em <strong>Peça chegou</strong>.",
+            (somenteEtapa ? ". Quando a peça chegar e for registrada no estoque, toque em <strong>Peça chegou</strong>."
+              : ". Quando a peça chegar, registre a entrada no Controle de Peças e depois toque em <strong>Peça chegou</strong>."),
           acoes: [{ action: "estoque", label: "Registrar entrada da peça" },
             { stage: "conserto", label: "Peça chegou: retomar conserto", bloqueado: true, motivo: "estoque" }] };
         return { hint: "Serviço parado esperando peça. Quando ela chegar, toque em <strong>Peça chegou</strong> para retomar o conserto.",
@@ -350,6 +388,7 @@
     var aguardandoConserto = ["recebido", "aprovacao", "peca"].indexOf(editing.status) !== -1 && orcAprovado(orcAtual);
     faltaAtual = aguardandoConserto || editing.status === "peca" ? faltaPara("conserto") : [];
     var info = proximo(editing, orcAtual, faltaAtual);
+    if (somenteEtapa) info.acoes = info.acoes.filter(function (a) { return a.action !== "estoque" && a.action !== "criar-orc"; });
     stageHint.innerHTML = info.hint;
     stageActions.innerHTML = info.acoes.map(function (a, i) {
       var ativo = !!a.stage && escolhida === a.stage;
@@ -402,6 +441,10 @@
 
   // Grava os dados digitados (sem mudar a etapa) antes de ir para a tela de orçamento
   function irParaOrcamento(action) {
+    if (somenteEtapa) {
+      if (action === "abrir-orc" && orcAtual) location.href = "orcamentos.html?abrir=" + encodeURIComponent(orcAtual.codigo);
+      return;
+    }
     if (!validate()) return;
     var dados = readForm();
     dados.status = editing.status;
@@ -472,6 +515,10 @@
     return OS.faltaEstoque(Object.assign(osHipotetica(status), { adicionais: adicionaisLimpos() }), orcAtual);
   }
   function msgFalta(falta) {
+    if (somenteEtapa) {
+      return "Falta peça no estoque: " + OS.textoFalta(falta) + "." +
+        (orcAprovado(orcAtual) ? " Marque Aguardando peça e avise o responsável pela oficina." : " Avise o responsável pela oficina.");
+    }
     return "Falta peça no estoque: " + OS.textoFalta(falta) + ". Registre a entrada no Controle de Peças" +
       (orcAprovado(orcAtual) ? " ou marque Aguardando peça." : " ou ajuste a quantidade.");
   }
@@ -588,6 +635,7 @@
       : "Adicione as peças e a mão de obra usadas. O valor é somado ao valor da OS e o cliente pode ser avisado pelo WhatsApp.";
     itensAddHint.textContent += " As peças são escolhidas do estoque e saem dele ao salvar.";
     atualizarInfos();
+    travarCampos();
   }
 
   function renderAdicionais() {
@@ -821,8 +869,37 @@
     return true;
   }
 
+  // Mecânico: grava a etapa e o diagnóstico técnico (os outros campos ficam travados)
+  function salvarEtapa() {
+    var nova = f.status.value;
+    var laudo = f.laudo.value.trim();
+    var mudouEtapa = nova !== editing.status;
+    var mudouLaudo = laudo !== (editing.laudo || "");
+    if (!mudouEtapa && !mudouLaudo) {
+      feedback.textContent = "Nada foi alterado. Escolha a nova etapa no quadro acima ou escreva o diagnóstico técnico.";
+      stageGroup.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      return;
+    }
+    if (mudouEtapa) {
+      var bloqueio = OS.bloqueioEtapa(editing, nova, orcAtual);
+      if (bloqueio) { showBlock(bloqueio); return; }
+      var falta = faltaPara(nova);
+      if (falta.length) { showBlock(msgFalta(falta)); return; }
+    }
+    var agora = nowLocalISO();
+    if (mudouEtapa) {
+      if (!editing.historico || !editing.historico.length) editing.historico = [hist(editing.status, editing.criadaEm || agora)];
+      editing.historico.push(hist(nova, agora, quem()));
+      editing.status = nova;
+    }
+    editing.laudo = laudo;
+    editing.atualizadaEm = agora;
+    concluir(editing, false, mudouEtapa, [], agora);
+  }
+
   form.addEventListener("submit", function (e) {
     e.preventDefault();
+    if (somenteEtapa) { salvarEtapa(); return; }
     if (!validate()) return;
 
     var dados = readForm();
@@ -854,7 +931,7 @@
       ordem = dados;
       ordem.os = codeEl.textContent;
       ordem.criadaEm = agora;
-      ordem.historico = [hist(dados.status, agora)];
+      ordem.historico = [hist(dados.status, agora, quem())];
       ordens.unshift(ordem);
       OS.registrarCliente(ordem, agora); // cliente novo entra no cadastro
 
@@ -864,12 +941,15 @@
       ordem = editing;
       mudouStatus = dados.status !== ordem.status;
       if (!ordem.historico || !ordem.historico.length) ordem.historico = [hist(ordem.status, ordem.criadaEm || agora)];
-      if (mudouStatus) ordem.historico.push(hist(dados.status, agora));
+      if (mudouStatus) ordem.historico.push(hist(dados.status, agora, quem()));
       Object.keys(dados).forEach(function (k) { ordem[k] = dados[k]; });
       ordem.atualizadaEm = agora;
       OS.registrarCliente(ordem, agora); // atualiza o km do veículo no cadastro
     }
+    concluir(ordem, criada, mudouStatus, novos, agora);
+  });
 
+  function concluir(ordem, criada, mudouStatus, novos, agora) {
     save();
     var estoque = OS.baixarEstoque(ordem, orcAtual, agora);
     search.value = "";
@@ -886,7 +966,7 @@
       var msg = criada ? msgAbertura(ordem) : msgAtualizacao(ordem, mudouStatus, novos);
       window.IvanWhats.open(foneWhats(ordem.whatsapp), msg);
     }
-  });
+  }
 
   /* ---------- Mensagens de WhatsApp ---------- */
   function foneWhats(fone) { return "55" + String(fone || "").replace(/\D/g, ""); }
@@ -1127,7 +1207,7 @@
 
   /* ---------- Nova OS para um cliente do cadastro: painel.html?cliente=CLI-0342 ---------- */
   var cliParam = App.param("cliente");
-  if (cliParam) {
+  if (cliParam && !somenteEtapa) {
     history.replaceState(null, "", "painel.html");
     var cli = OS.find(OS.loadCli(), "id", cliParam);
     if (cli) {
@@ -1143,7 +1223,7 @@
 
   /* ---------- Nova OS para um veículo do cadastro: painel.html?veiculo=VEI-0418 ---------- */
   var veiParam = App.param("veiculo");
-  if (veiParam) {
+  if (veiParam && !somenteEtapa) {
     history.replaceState(null, "", "painel.html");
     var veiculo = OS.find(OS.loadVei(), "id", veiParam);
     if (veiculo) {

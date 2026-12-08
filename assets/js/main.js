@@ -31,8 +31,7 @@
   });
 
   /* ---------- Consulta de status ----------
-     Lê as OS cadastradas no painel (assets/js/os-data.js).
-     TODO: substituir por uma chamada à API do sistema da oficina quando existir. */
+     Lê as OS cadastradas no painel (assets/js/os-data.js). */
   var STEPS = ["Recebido", "Diagnóstico", "Em conserto", "Pronto"];
   // Status do painel -> etapa da barra de progresso (1 a 4)
   var ETAPA = { recebido: 1, diagnostico: 2, aprovacao: 2, conserto: 3, peca: 3, pronto: 4, entregue: 4 };

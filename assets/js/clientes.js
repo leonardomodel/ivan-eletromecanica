@@ -14,9 +14,7 @@
   function norm(s) { return String(s || "").normalize("NFD").toLowerCase().replace(/[^a-z0-9]/g, ""); }
 
   /* =========================================================
-     Indicadores
-     Protótipo: base dos clientes atendidos antes do sistema + cadastros salvos aqui.
-     TODO: trocar pelos totais da API.
+     Indicadores: clientes atendidos antes do sistema + cadastros salvos aqui
      ========================================================= */
   var BASE = { total: 338, novosMes: 18, empresas: 13 };
 

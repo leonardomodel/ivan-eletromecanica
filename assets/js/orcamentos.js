@@ -5,6 +5,11 @@
   var App = window.IvanApp;
   var brl = App.brl, esc = App.esc, toast = App.toast;
 
+  // Mecânico: orçamentos somente para consulta
+  var Acesso = window.IvanAcesso;
+  var somenteLeitura = !Acesso.ehAdmin();
+  function quem() { return Acesso.usuario ? Acesso.usuario.nome : ""; }
+
   var OFICINA = "Eletromecânica Automotiva Ivan";
   var TECNICO_PADRAO = "Ivan Oliveira";
 
@@ -69,6 +74,7 @@
   var ICON_LOCK = '<svg class="icon" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
 
   function acaoHtml(o) {
+    if (somenteLeitura && !o.os) return '<span class="row-action row-action--muted">—</span>';
     if (o.os) return '<a class="row-action row-action--navy" href="painel.html?abrir=' + encodeURIComponent(o.os) + '" data-acao="ver-os">Ver OS</a>';
     if (o.situacao === "recusado") return '<span class="row-action row-action--muted">—</span>';
     if (clienteInadimplente(o)) return '<button type="button" class="row-action row-action--locked" data-acao="gerar-os" title="Cliente inadimplente: OS bloqueada">' + ICON_LOCK + "Gerar OS</button>";
@@ -135,7 +141,7 @@
      Gerar OS a partir de um orçamento sem OS
      ========================================================= */
   function gerarOs(orc) {
-    if (!orc || orc.os) return;
+    if (!orc || orc.os || somenteLeitura) return;
     var devedor = clienteInadimplente(orc);
     if (devedor) {
       toast(devedor.nome + " está como inadimplente: não é possível gerar OS. Regularize o cadastro em Clientes para liberar.", 7000);
@@ -146,8 +152,8 @@
     var code = OS.nextOsCode(ordens);
     // Orçamento já aprovado: a OS fica liberada para o conserto. Senão, aguarda a aprovação.
     var status = orc.situacao === "aprovado" ? "recebido" : "aprovacao";
-    var historico = [OS.hist("recebido", agora)];
-    if (status === "aprovacao") historico.push(OS.hist("aprovacao", agora));
+    var historico = [OS.hist("recebido", agora, quem())];
+    if (status === "aprovacao") historico.push(OS.hist("aprovacao", agora, quem()));
 
     ordens.unshift({
       os: code, cliente: orc.cliente, whatsapp: orc.whatsapp, veiculo: orc.veiculo, ano: orc.ano, placa: orc.placa, km: "",
@@ -203,6 +209,7 @@
   }
 
   function openNew(os) {
+    if (somenteLeitura) return;
     editing = null;
     vinculoOs = os || null;
     resetForm();
@@ -262,8 +269,17 @@
 
     stageGroup.hidden = false;
     tools.hidden = false;
+    modal.classList.toggle("is-leitura", somenteLeitura);
+    document.getElementById("orcLeitura").hidden = !somenteLeitura;
+    document.getElementById("orcCancel").textContent = somenteLeitura ? "Fechar" : "Cancelar";
     renderStage();
+    travarCampos();
     modal.showModal();
+  }
+
+  function travarCampos() {
+    if (!somenteLeitura) return;
+    form.querySelectorAll("input, select, textarea").forEach(function (el) { el.disabled = true; });
   }
 
   document.getElementById("newOrcBtn").addEventListener("click", function () { openNew(null); });
@@ -367,6 +383,7 @@
       atualizarInfos();
     }
     renderTotais();
+    travarCampos();
   }
 
   function renderTotais() {
@@ -468,6 +485,15 @@
       '<span class="orc-status orc-status--' + sit + '">' + esc(rotuloSituacao(sit)) + "</span>";
 
     var info = infoEtapa(editing);
+    if (somenteLeitura) {
+      info = {
+        hint: sit === "aprovado" ? "O cliente <strong>aprovou</strong> este orçamento" + (editing.os ? ". O serviço segue na <strong>" + esc(editing.os) + "</strong>." : ".")
+          : sit === "recusado" ? "O cliente <strong>recusou</strong> este orçamento."
+          : sit === "vencido" ? "A validade deste orçamento venceu sem resposta do cliente."
+          : "Aguardando a resposta do cliente.",
+        acoes: editing.os ? [{ acao: "ver-os", label: "Ver " + editing.os, icon: ICON_DOC }] : []
+      };
+    }
     stageHint.innerHTML = info.hint;
     stageActions.innerHTML = info.acoes.map(function (a, i) {
       var ativo = a.situacao && escolhida === a.situacao;
@@ -486,7 +512,7 @@
       : escolhida === "recusado" ? "Salvar como recusado" : "Salvar e reabrir";
 
     // Aviso ao cliente: confirmação da aprovação (ao aprovar) ou nada (ao recusar)
-    notificarWrap.hidden = mudou ? escolhida !== "aprovado" : false;
+    notificarWrap.hidden = somenteLeitura || (mudou ? escolhida !== "aprovado" : false);
     if (mudou && escolhida === "aprovado") {
       notificarLabel.textContent = "Avisar o cliente que o orçamento foi aprovado";
       f.notificar.checked = true;
@@ -572,7 +598,7 @@
     os.valor = OS.totalOrc(orc) + OS.totalAdicionais(os); // orçamento + itens adicionados no conserto
     if (criado && (os.status === "recebido" || os.status === "diagnostico")) {
       os.status = "aprovacao";
-      os.historico = (os.historico || []).concat([OS.hist("aprovacao", agora)]);
+      os.historico = (os.historico || []).concat([OS.hist("aprovacao", agora, quem())]);
     }
     os.atualizadaEm = agora;
     OS.save(ordens);
@@ -651,7 +677,7 @@
 
   form.addEventListener("submit", function (e) {
     e.preventDefault();
-    salvar(true);
+    if (!somenteLeitura) salvar(true);
   });
 
   /* ---------- PDF A4 do orçamento ---------- */
@@ -795,6 +821,7 @@
   // orcamentos.html?abrir=ORC-0198  |  orcamentos.html?nova=OS-2026-0411 (orçamento pedido pela OS)
   var abrir = App.param("abrir"), nova = App.param("nova"), cliParam = App.param("cliente"), veiParam = App.param("veiculo");
   if (abrir || nova || cliParam || veiParam) history.replaceState(null, "", "orcamentos.html");
+  if (somenteLeitura) cliParam = veiParam = null;
   // Orçamento para um veículo do cadastro: orcamentos.html?veiculo=VEI-0418
   if (veiParam) {
     var vei = OS.find(OS.loadVei(), "id", veiParam);

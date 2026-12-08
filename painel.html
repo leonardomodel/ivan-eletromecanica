@@ -7,12 +7,7 @@
   <meta name="robots" content="noindex, nofollow" />
   <link rel="icon" href="assets/img/logo-ivan.png" />
 
-  <!-- Protótipo sem backend: sem sessão salva, volta para o login (não é segurança real) -->
-  <script>
-    if (!sessionStorage.getItem("ivan_sessao") && !localStorage.getItem("ivan_sessao")) {
-      location.replace("login.html");
-    }
-  </script>
+  <script src="assets/js/acesso.js" data-tela="painel"></script>
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -45,17 +40,21 @@
           <svg class="icon" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 11v6M14.5 12.5c-.5-.8-1.4-1-2.5-1s-2 .6-2 1.5 1 1.3 2 1.5 2 .6 2 1.5-1 1.5-2 1.5-2-.2-2.5-1"/></svg>
           Orçamentos
         </a>
-        <a href="clientes.html" class="sidebar__link">
+        <a data-so-admin href="clientes.html" class="sidebar__link">
           <svg class="icon" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.5A6.5 6.5 0 0 1 21.5 20"/></svg>
           Clientes
         </a>
-        <a href="veiculos.html" class="sidebar__link">
+        <a data-so-admin href="veiculos.html" class="sidebar__link">
           <svg class="icon" viewBox="0 0 24 24"><path d="M5 17h14M5 17v2.5M19 17v2.5M3.5 12l2-5.5A2 2 0 0 1 7.4 5h9.2a2 2 0 0 1 1.9 1.5l2 5.5"/><rect x="3" y="11" width="18" height="6" rx="2"/><path d="M7 14h.01M17 14h.01"/></svg>
           Veículos
         </a>
-        <a href="estoque.html" class="sidebar__link">
+        <a data-so-admin href="estoque.html" class="sidebar__link">
           <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 13h6"/></svg>
           Controle de Peças
+        </a>
+        <a data-so-admin href="usuarios.html" class="sidebar__link">
+          <svg class="icon" viewBox="0 0 24 24"><circle cx="10" cy="8" r="4"/><path d="M3 21a7 7 0 0 1 11.3-5.5"/><circle cx="18" cy="17" r="2.5"/><path d="M18 12.5v2M18 19.5v2M13.5 17h2M20.5 17h2"/></svg>
+          Usuários
         </a>
       </nav>
 
@@ -97,7 +96,7 @@
             <label for="search" class="sr-only">Buscar placa, OS ou cliente</label>
             <input type="search" id="search" class="input" placeholder="Buscar placa, OS ou cliente..." autocomplete="off" />
           </div>
-          <button type="button" class="btn btn--red" id="newOsBtn">
+          <button type="button" class="btn btn--red" id="newOsBtn" data-so-admin>
             <svg class="icon" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
             Nova OS
           </button>
@@ -106,7 +105,7 @@
 
       <main class="page-body">
         <!-- Indicadores -->
-        <section class="kpis" aria-label="Resumo da oficina">
+        <section class="kpis" id="osKpis" aria-label="Resumo da oficina">
           <article class="kpi">
             <span class="kpi__label">OS em andamento</span>
             <strong class="kpi__value kpi__value--navy" id="kpiAndamento">12</strong>
@@ -122,7 +121,7 @@
             <strong class="kpi__value kpi__value--success" id="kpiProntas">5</strong>
             <span class="kpi__hint">Clientes notificados</span>
           </article>
-          <article class="kpi">
+          <article class="kpi" id="kpiFaturamento" data-so-admin>
             <span class="kpi__label">Faturamento do mês</span>
             <strong class="kpi__value">R$ 28.450</strong>
             <span class="kpi__hint kpi__hint--success">34 ordens concluídas</span>
@@ -132,7 +131,7 @@
         <!-- Lista de OS -->
         <p class="table-hint">
           <svg class="icon" viewBox="0 0 24 24"><path d="M9 9l5 12 1.8-5.2L21 14z"/><path d="M7.2 2.2 8 5.1M5.1 8 2.2 7.2M14 4.1 12 6.2M6.2 12l-2.1 2"/></svg>
-          <span>Use o botão <strong>Abrir</strong> (ou clique na linha) para mudar a etapa, corrigir dados ou gerar o PDF da ordem de serviço.</span>
+          <span>Use o botão <strong>Abrir</strong> (ou clique na linha) para mudar a etapa<span data-so-admin>, corrigir dados</span><span data-so-mecanico>, escrever o diagnóstico</span> ou gerar o PDF da ordem de serviço.</span>
         </p>
 
         <div class="sit-filtro" id="sitFiltro" role="group" aria-label="Filtrar ordens de serviço por situação"></div>
@@ -173,6 +172,11 @@
       </header>
 
       <div class="modal__body">
+        <p class="leitura-aviso" id="osLeitura" hidden>
+          <svg class="icon" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+          <span>Você pode consultar esta OS, <strong>mudar a etapa do serviço</strong> e escrever o <strong>diagnóstico técnico</strong>. Para alterar outros dados, fale com o responsável pela oficina.</span>
+        </p>
+
         <!-- Etapa do serviço: fluxo guiado (só ao abrir uma OS existente) -->
         <fieldset class="form-group stage" id="stageGroup" hidden>
           <legend id="statusLegend">Etapa do serviço</legend>
@@ -343,7 +347,7 @@
             <svg class="icon" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 11v6M9.5 14.5 12 17l2.5-2.5"/></svg>
             Baixar PDF
           </button>
-          <button type="button" class="btn btn--outline" id="pdfSend">
+          <button type="button" class="btn btn--outline" id="pdfSend" data-so-admin>
             <svg class="icon" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/></svg>
             Enviar PDF
           </button>

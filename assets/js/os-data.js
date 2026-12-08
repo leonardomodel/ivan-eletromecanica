@@ -1,7 +1,5 @@
-/* Dados das ordens de serviço e dos orçamentos.
-   Compartilhado entre o painel (painel.js), a tela de orçamentos (orcamentos.js) e a consulta do site (main.js).
-   Protótipo sem backend: os dados ficam salvos no navegador (localStorage).
-   TODO: trocar por chamadas à API do sistema quando existir. */
+/* Dados da oficina: ordens de serviço, orçamentos, clientes, veículos e estoque de peças.
+   Usado pelas telas da gestão interna e pela consulta de status do site. Os dados ficam no localStorage. */
 window.IvanOS = (function () {
   "use strict";
 
@@ -29,7 +27,11 @@ window.IvanOS = (function () {
   /* ---------- Situação do orçamento ---------- */
   var ORC_STATUS = { aguardando: "Aguardando", aprovado: "Aprovado", recusado: "Recusado" };
 
-  function hist(status, isoDate) { return { status: status, em: isoDate }; }
+  function hist(status, isoDate, por) {
+    var h = { status: status, em: isoDate };
+    if (por) h.por = por;
+    return h;
+  }
 
   var EXEMPLOS = [
     { os: "OS-2026-0412", cliente: "Marcos Ferreira", whatsapp: "(45) 99912-3456", veiculo: "VW Gol MSI", ano: "2019", placa: "ABC-1D23", km: "84.200",
@@ -118,7 +120,7 @@ window.IvanOS = (function () {
   ];
 
   /* ---------- Leitura e gravação ----------
-     Exemplos que ainda não existem no navegador são acrescentados, para a demonstração ficar completa. */
+     Registros de exemplo que ainda não existem no navegador são acrescentados. */
   function loadKey(key, exemplos, idField) {
     var saved = null;
     try { saved = JSON.parse(localStorage.getItem(key)); } catch (e) { /* ignora dados corrompidos */ }
@@ -133,7 +135,7 @@ window.IvanOS = (function () {
   function save(list) { localStorage.setItem(OS_KEY, JSON.stringify(list)); }
   function loadOrc() {
     var lista = loadKey(ORC_KEY, ORC_EXEMPLOS, "codigo");
-    // Orçamentos de exemplo gravados antes do estoque: liga as peças ao cadastro de peças
+    // Peças dos orçamentos de exemplo ligadas ao cadastro de peças
     lista.forEach(function (o) {
       var mapa = VINCULO_EXEMPLOS[o.codigo];
       if (!mapa) return;
@@ -153,7 +155,7 @@ window.IvanOS = (function () {
   function saveVei(list) { localStorage.setItem(VEI_KEY, JSON.stringify(list)); }
   function loadVei() {
     var lista = loadKey(VEI_KEY, VEI_EXEMPLOS, "id");
-    // Migração: versões anteriores guardavam os veículos dentro do cadastro do cliente
+    // Veículos gravados dentro do cadastro do cliente passam para o cadastro de veículos
     var clientes = loadCli(), mudou = false;
     clientes.forEach(function (c) {
       if (!Array.isArray(c.veiculos)) return;

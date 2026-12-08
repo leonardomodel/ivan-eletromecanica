@@ -13,8 +13,7 @@
     pass.focus();
   });
 
-  /* ---------- Envio ----------
-     TODO: substituir pelo envio ao backend de autenticação quando o sistema existir. */
+  /* ---------- Envio ---------- */
   var form = document.getElementById("loginForm");
   var user = document.getElementById("lUser");
   var feedback = document.getElementById("loginFeedback");
@@ -33,9 +32,13 @@
       return;
     }
 
-    // Protótipo: aceita qualquer usuário/senha preenchidos. Não é autenticação real.
-    var store = form.elements.manter.checked ? localStorage : sessionStorage;
-    store.setItem("ivan_sessao", JSON.stringify({ usuario: user.value.trim(), em: new Date().toISOString() }));
+    var r = window.IvanAcesso.entrar(user.value, pass.value, form.elements.manter.checked);
+    if (r.erro) {
+      feedback.textContent = r.erro;
+      pass.value = "";
+      pass.focus();
+      return;
+    }
     location.href = "painel.html";
   });
 
@@ -43,5 +46,6 @@
     if (e.target.classList.contains("is-invalid") && e.target.value.trim()) {
       e.target.classList.remove("is-invalid");
     }
+    feedback.textContent = "";
   });
 })();
